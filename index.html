@@ -1131,7 +1131,7 @@ function readLogo(file, maxW=640, maxH=260, photo=false){
 
 /* ---------- Modal ---------- */
 const icon = p => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
-const ICON = {up:icon('m5 12 7-7 7 7M12 19V5'), down:icon('M12 5v14M19 12l-7 7-7-7'), x:icon('M18 6 6 18M6 6l12 12'), back:icon('m12 19-7-7 7-7M19 12H5')};
+const ICON = {up:icon('m5 12 7-7 7 7M12 19V5'), down:icon('M12 5v14M19 12l-7 7-7-7'), x:icon('M18 6 6 18M6 6l12 12'), back:icon('m12 19-7-7 7-7M19 12H5'), go:icon('m9 6 6 6-6 6')};
 function openModal(title, body, foot, wide){
   if(!$('#modal-root').innerHTML) S.returnFocus = document.activeElement;
   S.modalDirty = false;
@@ -1236,7 +1236,7 @@ function contractsHTML(){
     <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search client, event or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="types" role="group" aria-label="Filter by type">${types}</div></div>
     <div class="card">${body}</div></div>`;
 }
-function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }
+function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || String(a[1].name).localeCompare(b[1].name)); }
 function openNewContract(){
   const tpls = templateList().filter(([id,t])=>!t.hidden);
   const btns = tpls.map(([id,t])=>`<button type="button" data-act="pick-template" data-id="${esc(id)}"><b>${esc(t.name)}</b><span>${esc(t.description||'')}</span><span>${(t.clauseIds||[]).length} clauses</span></button>`).join('');
@@ -1491,35 +1491,85 @@ function toggleService(id, on){
 }
 
 /* ---------- Library ---------- */
+const LIB = {tab:'clauses', cat:'', tpl:'', kind:'', fq:''};
+const shortTpl = n => String(n||'').replace(/^Ortiz&Co\.\s*/,'');
+const plainBody = b => String(b||'').replace(TOKEN_RE,(a,k)=>'['+(FMAP[k]?.label||COMPUTED[k]?.label||COMPANY[k]?.label||titleCase(k))+']').replace(/\*\*/g,'');
 function libraryHTML(){
   const can = S.canEditLib;
-  const tpls = templateList();
-  const usage = {}; tpls.forEach(([tid,t])=>(t.clauseIds||[]).forEach(cid=>(usage[cid]=usage[cid]||[]).push(t.name)));
-  const q = S.libQ.trim().toLowerCase();
-  const list = Object.entries(S.clauses).filter(([id,l])=>!q || (l.title+' '+l.body+' '+(l.category||'')).toLowerCase().includes(q));
-  const cats = {}; list.forEach(([id,l])=>(cats[l.category||'Other']=cats[l.category||'Other']||[]).push([id,l]));
-  const allStarter = k => cats[k].every(x=>x[1].starter);
-  const catOrder = Object.keys(cats).sort((a,b)=>(allStarter(a)-allStarter(b)) || Math.min(...cats[a].map(x=>x[1].order||999)) - Math.min(...cats[b].map(x=>x[1].order||999)));
-  const ltags = l => `${l.kind==='part'?'<span class="tag strong">Section heading</span>':''}${l.editable?'<span class="tag strong">Sales can edit</span>':''}${l.starter?'<span class="tag warn">Starter: review or delete</span>':''}`;
-  const clauseCards = catOrder.map(cat=>`<div class="card cat"><h3>${esc(cat)} · ${cats[cat].length}</h3>${cats[cat].sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,l])=>`<div class="lc"><div class="lc-main"><b>${esc(l.title)}</b>${l.kind==='part'?'':`<p>${esc(String(l.body||'').replace(TOKEN_RE,(a,k)=>'['+(FMAP[k]?.label||COMPUTED[k]?.label||COMPANY[k]?.label||titleCase(k))+']').replace(/\*\*/g,''))}</p>`}<div class="tags">${ltags(l)}${(usage[id]||['Not in a template']).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div></div><button class="btn sm" data-act="clause-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div>`).join('')}</div>`).join('');
-  const svcCards = serviceList().map(([id,sv])=>`<div class="card tpl"><h3>${esc(sv.name)}</h3><p>${esc((sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean).join(', ') || 'No clauses linked')}</p><div class="meta"><span>${(sv.clauseIds||[]).length} clause${(sv.clauseIds||[]).length===1?'':'s'}</span><button class="btn sm" data-act="svc-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
-  const tplCards = tpls.filter(([id,t])=>can || !t.hidden).map(([id,t])=>`<div class="card tpl"><h3>${esc(t.name)}${t.hidden?' <span class="tag warn">Hidden from New contract</span>':''}</h3><p>${esc(t.description||'')}</p><div class="meta"><span>${(t.clauseIds||[]).length} clauses${(t.optional||[]).length?`, ${(t.optional||[]).length} optional`:''}</span><button class="btn sm" data-act="tpl-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
-  const tokens = [...FIELDS.map(f=>[f.key,f.label]), ...Object.entries(COMPUTED).map(([k,v])=>[k,v.label+' (auto)']), ...Object.entries(COMPANY).map(([k,v])=>[k,v.label])].map(([k,l])=>`<button type="button" class="token" data-act="copy-token" data-key="${k}" title="${esc(l)}: click to copy">{{${k}}}</button>`).join('');
-  const empty = S.dbState==='ready' && !list.length && !q;
+  const nC = Object.keys(S.clauses).length; const tpls = templateList(); const tplShown = tpls.filter(([id,t])=>can || !t.hidden); const svcs = serviceList();
+  const fields = [...FIELDS.map(f=>f.key), ...Object.keys(COMPUTED), ...Object.keys(COMPANY)];
+  const tabs = [['clauses','Clauses',nC],['templates','Templates',tplShown.length],['services','Services',svcs.length],['fields','Merge fields',fields.length]];
+  const add = {clauses:['clause-new','New clause'], templates:['tpl-new','New template'], services:['svc-new','New service']}[LIB.tab];
+  const intro = {
+    clauses:`The master wording every new contract starts from. ${can?'Edits here apply to new contracts; existing contracts show a “Library has newer text” flag.':'Only editors can change master clauses. You can still change wording inside your own contracts.'}`,
+    templates:'Each template is a ready-made contract: which clauses it uses, in what order, and what goes around them.',
+    services:'Ticking a service on a contract turns on its clauses.',
+    fields:'Type these in any clause and they fill in from the contract. Click one to copy it. Any new name in double braces becomes a fill-in field automatically.',
+  }[LIB.tab];
+  const body = LIB.tab==='templates' ? libTemplates(tplShown, can) : LIB.tab==='services' ? libServices(svcs, can) : LIB.tab==='fields' ? libFields() : libClauses(can, tpls);
   return `<div class="page">${statusBanner()}
-    <div class="page-head"><div><h1>Clause library</h1><p>The master wording every new contract starts from. ${can?'Edits here apply to new contracts; existing contracts show a “Library has newer text” flag.':'Only editors can change master clauses. You can still change wording inside your own contracts.'}</p></div>
-      ${can?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="svc-new">New service</button><button class="btn" data-act="tpl-new">New template</button><button class="btn primary" data-act="clause-new">New clause</button></div>`:''}</div>
-    <div class="banner warn small">Clauses tagged “Starter” are general examples, not legal advice. Have your attorney review any wording before you use it with clients.</div>
-    <div class="lib">
-      <aside class="side"><h2 class="side-h">Templates</h2>${tplCards || '<div class="card empty">No templates yet.</div>'}
-        <h2 class="side-h" style="margin-top:8px">Services</h2><p class="hint" style="margin-top:-6px">Ticking a service on a contract turns on its clauses.</p>${svcCards || '<div class="card empty">No services yet.</div>'}
-        <details class="card"><summary>Merge fields</summary><p class="hint" style="padding:0 14px">Type these in any clause and they fill in from the contract. Click one to copy it. Any new name in double braces becomes a fill-in field automatically.</p><div class="tokens">${tokens}</div></details>
-      </aside>
-      <div style="display:flex;flex-direction:column;gap:12px"><input class="search" id="libq" type="search" placeholder="Search clauses" value="${esc(S.libQ)}" aria-label="Search clauses">${empty?'<div class="card empty">The library is empty. Add your first clause.</div>':clauseCards || '<div class="card empty">No clauses match that search.</div>'}</div>
-    </div></div>`;
+    <div class="page-head"><div><h1>Clause library</h1><p class="lib-intro">${intro}</p></div>${can && add ? `<button class="btn primary" data-act="${add[0]}">${add[1]}</button>` : ''}</div>
+    <div class="stabs lib-tabs" role="group" aria-label="Library sections">${tabs.map(([k,l,n])=>`<button type="button" data-act="lib-tab" data-v="${k}" aria-pressed="${LIB.tab===k}">${l} <span class="n">${n}</span></button>`).join('')}</div>
+    ${body}</div>`;
 }
+function libClauses(can, tpls){
+  const usage = {}; tpls.forEach(([tid,t])=>(t.clauseIds||[]).forEach(cid=>(usage[cid]=usage[cid]||[]).push([tid,t.name])));
+  const q = S.libQ.trim().toLowerCase();
+  const all = Object.entries(S.clauses);
+  if(!all.length) return `<div class="card empty">${S.dbState==='ready' ? 'The library is empty. Add your first clause.' : 'Loading clauses…'}</div>`;
+  const list = all.filter(([id,l])=>(!q || (l.title+' '+l.body+' '+(l.category||'')).toLowerCase().includes(q))
+    && (!LIB.tpl || (LIB.tpl==='none' ? !usage[id] : (usage[id]||[]).some(u=>u[0]===LIB.tpl)))
+    && (!LIB.kind || (LIB.kind==='part' ? l.kind==='part' : LIB.kind==='editable' ? !!l.editable : LIB.kind==='locked' ? (!l.editable && l.kind!=='part') : !!l.starter)));
+  const group = arr => { const o={}; arr.forEach(([id,l])=>(o[l.category||'Other']=o[l.category||'Other']||[]).push([id,l])); return o; };
+  const every = group(all), cats = group(list);
+  const starterCat = k => every[k].every(x=>x[1].starter);
+  const first = k => Math.min(...every[k].map(x=>x[1].order||999));
+  const order = Object.keys(every).sort((a,b)=>(starterCat(a)-starterCat(b)) || first(a)-first(b));
+  if(LIB.cat && !every[LIB.cat]) LIB.cat='';
+  const shown = order.filter(k=>cats[k] && (!LIB.cat || k===LIB.cat));
+  const n = shown.reduce((a,k)=>a+cats[k].length,0); const filtered = !!(q || LIB.tpl || LIB.kind || LIB.cat);
+  const navBtn = (k,l,c) => `<button type="button" data-act="lib-cat" data-v="${esc(k)}" ${LIB.cat===k?'aria-current="true"':''} ${c?'':'class="none"'}><span>${esc(l)}</span><span class="n">${c}</span></button>`;
+  const own = order.filter(k=>!starterCat(k)), starters = order.filter(k=>starterCat(k));
+  const nav = navBtn('','All categories',list.length) + own.map(k=>navBtn(k,k,(cats[k]||[]).length)).join('') + (starters.length ? `<h2 class="side-h">Starter examples</h2>`+starters.map(k=>navBtn(k,k,(cats[k]||[]).length)).join('') : '');
+  const opt = (v,l,cur) => `<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`;
+  const row = ([id,l]) => { const u = usage[id];
+    const tags = `${l.kind==='part'?'<span class="tag">Section heading</span>':''}${l.editable?'<span class="tag strong">Sales can edit</span>':''}${l.starter?'<span class="tag warn">Starter: review or delete</span>':''}`;
+    return `<div class="lrow" data-act="clause-edit" data-id="${esc(id)}"><div class="lrow-main"><button type="button" class="lrow-title" data-act="clause-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(l.title)}">${esc(l.title)}</button>${tags}${l.kind==='part'?'':`<p>${esc(plainBody(l.body))}</p>`}</div><div class="lrow-use" ${u?`title="${esc(u.map(x=>x[1]).join(', '))}"`:''}>${u ? esc(u.map(x=>shortTpl(x[1])).join(', ')) : 'Not in a template'}</div>${ICON.go}</div>`; };
+  let warned = false;
+  const warn = k => { if(warned || !cats[k].some(x=>x[1].starter)) return ''; warned = true; return `<div class="banner warn small">Clauses tagged “Starter” are general examples, not legal advice. Have your attorney review any wording before you use it with clients.</div>`; };
+  const cards = shown.map(k=>`${warn(k)}<section class="card lcat"><h2>${esc(k)} <span class="n">${cats[k].length}</span></h2>${cats[k].sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(row).join('')}</section>`).join('');
+  return `<div class="set lib2"><nav class="set-nav" aria-label="Clause categories">${nav}</nav>
+    <div class="set-main">
+      <div class="lib-tools"><input class="search" id="libq" type="search" placeholder="Search clauses" value="${esc(S.libQ)}" aria-label="Search clauses">
+        <select class="inp only-small" data-lib="cat" aria-label="Category">${opt('','All categories',LIB.cat)}${order.map(k=>opt(k,`${k} (${(cats[k]||[]).length})`,LIB.cat)).join('')}</select>
+        <select class="inp" data-lib="tpl" aria-label="Filter by template">${opt('','All templates',LIB.tpl)}${tpls.map(([id,t])=>opt(id,shortTpl(t.name),LIB.tpl)).join('')}${opt('none','Not in a template',LIB.tpl)}</select>
+        <select class="inp" data-lib="kind" aria-label="Filter by type">${opt('','All types',LIB.kind)}${opt('editable','Sales can edit',LIB.kind)}${opt('locked','Editors only',LIB.kind)}${opt('part','Section headings',LIB.kind)}${opt('starter','Starter examples',LIB.kind)}</select></div>
+      ${filtered ? `<p class="lib-count" role="status">${n} of ${all.length} clauses <button type="button" class="linkish" data-act="lib-clear">Clear filters</button></p>` : ''}
+      ${cards || '<div class="card empty">No clauses match these filters.</div>'}</div></div>`;
+}
+function libTemplates(tpls, can){
+  return `<div class="tcards">${tpls.map(([id,t])=>`<article class="card tcard"><h2>${esc(t.name)}</h2>${t.hidden?'<span class="tag warn">Hidden from New contract</span>':''}<p>${esc(t.description||'')}</p><p class="small muted">${(t.clauseIds||[]).length} clauses${(t.optional||[]).length?`, ${(t.optional||[]).length} optional`:''}</p><div class="tcard-foot"><button class="btn sm" data-act="tpl-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(t.name)}">${can?'Edit':'View'}</button><button class="btn sm ghost" data-act="lib-show" data-id="${esc(id)}">See its clauses</button></div></article>`).join('') || '<div class="card empty">No templates yet.</div>'}</div>`;
+}
+function libServices(svcs, can){
+  return `<div class="tcards">${svcs.map(([id,sv])=>{ const names=(sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean);
+    return `<article class="card tcard"><h2>${esc(sv.name)}</h2><p class="small muted">Turns on ${names.length} clause${names.length===1?'':'s'}</p>${names.length?`<ul>${names.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>No clauses linked</p>'}<div class="tcard-foot"><button class="btn sm" data-act="svc-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(sv.name)}">${can?'Edit':'View'}</button></div></article>`; }).join('') || '<div class="card empty">No services yet.</div>'}</div>`;
+}
+function libFields(){
+  const q = LIB.fq.trim().toLowerCase();
+  const sets = [...GROUPS.map(([g,l])=>[l, FIELDS.filter(f=>f.group===g).map(f=>[f.key,f.label])]), ['Filled in automatically', Object.entries(COMPUTED).map(([k,v])=>[k,v.label])], ['Company details', Object.entries(COMPANY).map(([k,v])=>[k,v.label])]];
+  const cards = sets.map(([l,fs])=>[l, fs.filter(([k,n])=>!q || (k+' '+n+' '+l).toLowerCase().includes(q))]).filter(x=>x[1].length)
+    .map(([l,fs])=>`<section class="card lcat"><h2>${esc(l)} <span class="n">${fs.length}</span></h2><div class="ftable">${fs.map(([k,n])=>`<button type="button" class="frow" data-act="copy-token" data-key="${k}" title="Click to copy"><span>${esc(n)}</span><code>{{${k}}}</code></button>`).join('')}</div></section>`).join('');
+  return `<input class="search" id="fieldq" type="search" placeholder="Search merge fields" value="${esc(LIB.fq)}" aria-label="Search merge fields">${cards || '<div class="card empty">No merge fields match that search.</div>'}`;
+}
+/* Re-draw the library, keeping focus and starting a new list at its top */
+function libRefresh(sel, toTop){
+  render(); const el = sel && document.querySelector(sel); if(el) el.focus({preventScroll:true});
+  const box = $('.lib2'), m = $('#view'); if(toTop && box){ const y = m.scrollTop + box.getBoundingClientRect().top - m.getBoundingClientRect().top - 12; if(m.scrollTop > y) m.scrollTop = y; }
+}
+document.addEventListener('change', e=>{ const k = e.target.dataset?.lib; if(!k) return; LIB[k] = e.target.value; libRefresh(`[data-lib="${k}"]`, true); });
+document.addEventListener('input', e=>{ if(e.target.id!=='fieldq') return; LIB.fq = e.target.value; const pos = e.target.selectionStart; libRefresh('#fieldq'); try{ $('#fieldq').setSelectionRange(pos,pos); }catch(_){} });
 function openClause(id){
-  const can = S.canEditLib; const l = id ? S.clauses[id] : {title:'', body:'', category:''};
+  const can = S.canEditLib; const l = id ? S.clauses[id] : {title:'', body:'', category:LIB.cat};
   if(!l) return;
   S.modal = {kind:'clause', id};
   const cats = [...new Set(Object.values(S.clauses).map(x=>x.category).filter(Boolean))];
@@ -1777,6 +1827,10 @@ document.addEventListener('click', async e => {
     case 'cl-latest': { const x=c.clauses[+i]; const lib=S.clauses[x.id]; if(lib){ x.title=lib.title; x.body=lib.body; x.libTitle=lib.title; x.libBody=lib.body; c.fields=c.fields||{}; String(lib.title+' '+(lib.body||'')).replace(TOKEN_RE,(m,k)=>{ if(c.fields[k]==null){ const d=fieldDefault(k); if(d!=null && d!=='') c.fields[k]=String(d); } return m; }); } renderPane(); renderPreview(); changed(); return; }
     case 'cl-remove': c.clauses.splice(+i,1); S.expanded=new Set(); renderPane(); renderPreview(); changed(); return;
     case 'cl-add-custom': { c.clauses.push({id:uid('x-'), title:'New clause', body:'', libTitle:'', libBody:'', on:true}); S.expanded.add(c.clauses.length-1); renderPane(); renderPreview(); changed(); const tb=document.getElementById('clt-'+(c.clauses.length-1)); if(tb){ tb.focus(); tb.select(); } return; }
+    case 'lib-tab': LIB.tab=t.dataset.v; libRefresh(`[data-act="lib-tab"][data-v="${LIB.tab}"]`); return;
+    case 'lib-cat': LIB.cat=t.dataset.v; libRefresh(`[data-act="lib-cat"][data-v="${CSS.escape(LIB.cat)}"]`, true); return;
+    case 'lib-clear': LIB.cat=LIB.tpl=LIB.kind=''; S.libQ=''; libRefresh('#libq'); return;
+    case 'lib-show': Object.assign(LIB, {tab:'clauses', cat:'', kind:'', tpl:t.dataset.id}); S.libQ=''; libRefresh('[data-lib="tpl"]'); $('#view').scrollTop=0; return;
     case 'clause-new': openClause(null); return;
     case 'clause-edit': openClause(t.dataset.id); return;
     case 'clause-save': t.disabled=true; await saveClause(); t.disabled=false; return;
@@ -1868,7 +1922,7 @@ function onData(kind){
   }
   renderChrome();
   if(S.route==='contracts') return render();
-  if(S.route==='library'){ const a=document.activeElement; if(a && a.id==='libq') return; return render(); }
+  if(S.route==='library'){ const a=document.activeElement; if(a && (a.id==='libq' || a.id==='fieldq')) return; return render(); }
   if(S.route==='settings'){ if(!S.settingsDirty) render(); return; }
   if(S.route==='edit'){
     if(!S.draft) return renderEditor();

@@ -1222,7 +1222,7 @@ function contractsHTML(){
   const needsSetup = S.dbState==='ready' && !(S.settings.companyName||'').trim();
   const loading = S.dbState==='connecting' || S.dbState==='loading';
   const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k==='signed'?'Signed (archive)':k[0].toUpperCase()+k.slice(1)} ${counts[k]}</button>`).join('');
-  const types = [['all','All types'],['expo','<i class="k-expo"></i>Expo'],['av','<i class="k-av"></i>AV']].map(([k,l])=>`<button type="button" data-act="kind" data-v="${k}" aria-pressed="${type===k}">${l}</button>`).join('');
+  const types = [['all','All'],['expo','<i class="k-expo"></i>Expo'],['av','<i class="k-av"></i>AV']].map(([k,l])=>`<button type="button" data-act="kind" data-v="${k}" aria-pressed="${type===k}">${l}</button>`).join('');
   const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${every.length ? 'No contracts match these filters.' : 'No contracts yet. Start one from a template.'}</div>` :
     `<div class="table-wrap"><table class="table"><thead><tr><th>Contract</th><th>Template</th><th>Agreement no.</th><th>Status</th><th>Last edit</th></tr></thead><tbody>${rows.map(({id,c})=>{
       const by = c.updatedBy && S.names[c.updatedBy] ? ' by '+S.names[c.updatedBy] : '';

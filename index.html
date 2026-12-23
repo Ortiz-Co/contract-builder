@@ -1212,25 +1212,28 @@ function statusBanner(){
 /* ---------- Contracts list ---------- */
 const OWNER_ONLY = ['example-ortiz','master-av'];
 const ownerOnlyHidden = id => OWNER_ONLY.includes(id) && !S.canEditLib;
+const contractKind = c => String(c.templateId||'').startsWith('tpl-av') ? 'av' : (c.templateId==='tpl-event'||c.templateId==='tpl-sow') ? 'expo' : '';
 function contractsHTML(){
-  const all = S.contractOrder.map(id=>({id, c:S.contracts[id]})).filter(x=>x.c && !ownerOnlyHidden(x.id));
+  const every = S.contractOrder.map(id=>({id, c:S.contracts[id]})).filter(x=>x.c && !ownerOnlyHidden(x.id));
+  const type = S.kind || 'all'; const all = every.filter(x => type==='all' || contractKind(x.c)===type);
   const counts = {all:0, draft:0, sent:0, signed:0}; all.forEach(x=>{ const st=x.c.status||'draft'; counts[st]++; if(st!=='signed') counts.all++; });
   const q = S.q.trim().toLowerCase();
   const rows = all.filter(x => (S.filter==='all' ? ((x.c.status||'draft')!=='signed' || !!q) : (x.c.status||'draft')===S.filter) && (!q || [displayTitle(x.c), x.c.fields?.client_name, x.c.fields?.contract_number, x.c.templateName, x.c.fields?.project_name, x.c.fields?.event_name, x.c.fields?.venue].join(' ').toLowerCase().includes(q)));
   const needsSetup = S.dbState==='ready' && !(S.settings.companyName||'').trim();
   const loading = S.dbState==='connecting' || S.dbState==='loading';
   const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k==='signed'?'Signed (archive)':k[0].toUpperCase()+k.slice(1)} ${counts[k]}</button>`).join('');
-  const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${all.length ? 'No contracts match that search.' : 'No contracts yet. Start one from a template.'}</div>` :
+  const types = [['all','All types'],['expo','<i class="k-expo"></i>Expo'],['av','<i class="k-av"></i>AV']].map(([k,l])=>`<button type="button" data-act="kind" data-v="${k}" aria-pressed="${type===k}">${l}</button>`).join('');
+  const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${every.length ? 'No contracts match these filters.' : 'No contracts yet. Start one from a template.'}</div>` :
     `<div class="table-wrap"><table class="table"><thead><tr><th>Contract</th><th>Template</th><th>Agreement no.</th><th>Status</th><th>Last edit</th></tr></thead><tbody>${rows.map(({id,c})=>{
       const by = c.updatedBy && S.names[c.updatedBy] ? ' by '+S.names[c.updatedBy] : '';
-      const kind = String(c.templateId||'').startsWith('tpl-av') ? 'row-av' : (c.templateId==='tpl-event'||c.templateId==='tpl-sow') ? 'row-expo' : '';
+      const kind = contractKind(c) ? 'row-'+contractKind(c) : '';
       return `<tr class="${kind}" data-act="open" data-id="${esc(id)}"><td><div class="row-title"><a class="row-link" href="#edit-${esc(id)}">${esc(displayTitle(c))}</a> ${c.example?'<span class="pill example">Example</span>':''}</div><div class="row-sub">${esc(c.fields?.event_name ? [shortDates(c.fields.show_start, c.fields.show_end), c.fields.venue].filter(Boolean).join(' · ') : (c.fields?.project_name||c.fields?.client_contact||''))}</div></td><td>${esc(c.templateName||'Custom')}</td><td class="num">${esc(c.fields?.contract_number||'')}</td><td><span class="pill ${esc(c.status||'draft')}">${esc((c.status||'draft')[0].toUpperCase()+(c.status||'draft').slice(1))}</span></td><td class="num">${esc(relTime(c.updatedAt))}${esc(by)}</td></tr>`; }).join('')}</tbody></table></div>`;
   return `<div class="page">${statusBanner()}
     ${needsSetup ? `<div class="banner info"><span>Add your company name, logo and signer once, and every contract fills them in.</span><a class="btn sm" href="#settings">Set up company</a></div>`:''}
     <div class="page-head"><div><h1>Contracts</h1><p>Pick a template, fill in the client, and download a finished PDF or Word file.</p></div>
       <button class="btn primary" data-act="new-contract" ${S.db?'':'disabled'}>New contract</button></div>
-    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search by client, event, project or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="seg" role="group" aria-label="Filter by status">${seg}</div></div>
-    ${rows.length ? '<div class="row-key"><span><i class="k-expo"></i>Expo</span><span><i class="k-av"></i>AV</span></div>' : ''}<div class="card">${body}</div></div>`;
+    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search by client, event, project or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="seg types" role="group" aria-label="Filter by type">${types}</div><div class="seg" role="group" aria-label="Filter by status">${seg}</div></div>
+    <div class="card">${body}</div></div>`;
 }
 function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }
 function openNewContract(){
@@ -1674,7 +1677,7 @@ document.addEventListener('click', async e => {
     case 'leave-discard': S.settingsDirty=false; S.pendingLogo=undefined; closeModal(); location.hash=S.leaveTo; return;
     case 'leave-save': closeModal(); await saveSettings(); if(!S.settingsDirty) location.hash=S.leaveTo; return;
     case 'confirm-yes': { const fn=S.confirmFn; closeModal(); if(fn) fn(); return; }
-    case 'filter': S.filter=t.dataset.v; render(); return;
+    case 'filter': case 'kind': S[act]=t.dataset.v; render(); $(`[data-act="${act}"][data-v="${t.dataset.v}"]`)?.focus(); return;
     case 'open': location.hash = 'edit-'+t.dataset.id; return;
     case 'new-contract': openNewContract(); return;
     case 'pick-template': t.disabled=true; createContract(t.dataset.id); return;

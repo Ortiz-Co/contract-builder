@@ -6,12 +6,14 @@ Live app: https://claude.ai/artifact/U7PREztdKVb7FUbah13CFU
 
 ## Status
 
-`index.html` (the app itself) and `logo.png` have not been added yet. The app does not run from this repo until they are.
+Everything except `logo.png` is here. Without it the app still runs, but contracts show the company name as text where the logo goes.
+
+`index.html` matches the live app except for one thing: the default references (names and phone numbers) are placeholders here. **Do not publish this copy over the live app without putting the real references back.**
 
 | File | What it is | Status |
 | --- | --- | --- |
-| `index.html` | The whole app: markup, styles and script | **Missing** |
-| `logo.png` | Company logo | **Missing** |
+| `index.html` | The whole app: markup, styles and script | Matches the live app, with placeholder references |
+| `logo.png` | Company logo used on contracts | **Missing** |
 | `brand.css` | The Ortiz&Co. design system applied to the app. Loads after the page's own styles and leaves contract pages alone | Matches the live app |
 | `theme.js` | Light/dark switch, and tab scrolling on phones | Matches the live app |
 | `ortiz-and-co-logo*.svg` | Header logos from Ortiz-Co/design-system | Matches the live app |

@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract Builder</title>
+<link href="fonts.css" rel="stylesheet">
+<style>
+/* Layout idea: a working desk. Forms on the left, the contract on paper to the right, library and settings as calm lists. */
+:root{
+  --bg:#eceff3; --surface:#ffffff; --surface-2:#f5f6f8; --ink:#18202d; --muted:#5a6374; --line:#d8dce3;
+  --accent:#24467a; --accent-ink:#ffffff; --accent-soft:#e1e8f4;
+  --ok:#1d6f47; --ok-soft:#dff1e7; --warn:#7d5200; --warn-soft:#fbecc2; --danger:#a8261b; --danger-soft:#fbe2de;
+  --paper:#ffffff; --paper-ink:#1c1c1e; --paper-muted:#676b73; --paper-line:#d4d4d4;
+  --mf:#e6edf8; --mf-ink:#1e3f72; --miss:#fde4a6; --miss-ink:#6b4500;
+  --font-ui:"IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-doc:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --r:8px; --shadow:0 1px 2px rgba(20,30,50,.06), 0 6px 24px rgba(20,30,50,.08);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151c; --surface:#192029; --surface-2:#1f2732; --ink:#e5e9f0; --muted:#9aa4b4; --line:#2c3542;
+    --accent:#8db0e8; --accent-ink:#0f1722; --accent-soft:#223352;
+    --ok:#7fd3a5; --ok-soft:#173826; --warn:#f2c46b; --warn-soft:#3b2e10; --danger:#f19a90; --danger-soft:#3d1c19;
+    --paper:#fbfaf8; --paper-ink:#1c1c1e; --paper-muted:#676b73; --paper-line:#d4d4d4;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151c; --surface:#192029; --surface-2:#1f2732; --ink:#e5e9f0; --muted:#9aa4b4; --line:#2c3542;
+  --accent:#8db0e8; --accent-ink:#0f1722; --accent-soft:#223352;
+  --ok:#7fd3a5; --ok-soft:#173826; --warn:#f2c46b; --warn-soft:#3b2e10; --danger:#f19a90; --danger-soft:#3d1c19;
+  --paper:#fbfaf8; --paper-ink:#1c1c1e; --paper-muted:#676b73; --paper-line:#d4d4d4;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{text-wrap:balance;margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+.app{display:flex;flex-direction:column;height:100%}
+.topbar{display:flex;align-items:center;gap:20px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:30px;height:30px;border-radius:7px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+.brand img{height:28px;max-width:120px;object-fit:contain}
+.brand-text{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.brand-text b{font-weight:600}
+.brand-text span{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{display:flex;gap:4px}
+.nav a{padding:7px 12px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:500}
+.nav a:hover{background:var(--surface-2);color:var(--ink)}
+.nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.sync{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--danger)}
+main{flex:1;min-height:0;overflow:auto}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:6px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.icon-btn{border:1px solid transparent;background:transparent;border-radius:5px;padding:2px 7px;cursor:pointer;color:var(--muted);font-size:13px}
+.icon-btn:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+
+.page{max-width:1080px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:20px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.page-head h1{font-size:22px;font-weight:600}
+.page-head p{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.banner{padding:12px 14px;border-radius:var(--r);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.banner.info{background:var(--accent-soft);color:var(--accent)}
+.banner.bad{background:var(--danger-soft);color:var(--danger)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+/* Contracts list */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:7px 12px;cursor:pointer;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.table{width:100%;border-collapse:collapse}
+.table th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.table td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table tbody tr{cursor:pointer}
+.table tbody tr:hover td{background:var(--surface-2)}
+tbody tr.row-expo td{background:rgba(255,227,9,.20)}
+tbody tr.row-expo:hover td{background:rgba(255,227,9,.34)}
+tbody tr.row-av td{background:rgba(0,123,184,.12)}
+tbody tr.row-av:hover td{background:rgba(0,123,184,.22)}
+.table .num{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.row-title{font-weight:600}
+.row-sub{color:var(--muted);font-size:12.5px}
+.table-wrap{overflow-x:auto}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500}
+.pill.draft{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.pill.sent{background:var(--warn-soft);color:var(--warn)}
+.pill.signed{background:var(--ok-soft);color:var(--ok)}
+.pill.example{background:var(--accent-soft);color:var(--accent)}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+
+/* Editor */
+.editor{display:flex;flex-direction:column;height:100%}
+.ed-head{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ed-title{font-size:16px;font-weight:600;border:1px solid transparent;border-radius:6px;padding:5px 8px;background:transparent;min-width:220px;flex:1;max-width:460px}
+.ed-title:hover{border-color:var(--line)}
+.ed-title:focus{border-color:var(--accent);outline:none;background:var(--surface)}
+.ed-actions{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.save-state{font-size:12px;color:var(--muted);min-width:70px}
+.save-state.error{color:var(--danger)}
+.ed-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(340px,440px) 1fr}
+.ed-left{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;padding:8px 12px;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.pane{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+.ed-right{min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.pv-bar{display:flex;gap:14px;align-items:center;padding:10px 20px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.pv-bar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.paper-wrap{flex:1;overflow:auto;padding:4px 20px 48px}
+@media (max-width: 900px){
+  .ed-body{grid-template-columns:minmax(0,1fr);overflow:auto}
+  .ed-title{min-width:0}
+  .ed-left{border-right:0;border-bottom:1px solid var(--line)}
+  .pane{overflow:visible}
+  .paper-wrap{overflow:visible}
+  .editor{height:auto}
+}
+
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+legend{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0;margin-bottom:8px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fgrid .full{grid-column:1/-1}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f label{font-size:12.5px;font-weight:500;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+.f.is-missing label::after{content:"needed";color:var(--warn);font-weight:500}
+.inp{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0}
+.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.f.is-missing .inp{border-color:color-mix(in srgb, var(--warn) 55%, var(--line))}
+textarea.inp{resize:vertical;min-height:64px;line-height:1.45}
+textarea.inp.tall{min-height:150px;font-family:var(--font-doc);font-size:14px}
+.affix{display:flex;align-items:stretch}
+.affix .inp{border-radius:0}
+.affix .inp:first-child{border-radius:6px 0 0 6px}
+.affix .inp:last-child{border-radius:0 6px 6px 0}
+.affix span{display:flex;align-items:center;padding:0 9px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:12.5px;white-space:nowrap}
+.affix span:first-child{border-right:0;border-radius:6px 0 0 6px}
+.affix span:last-child{border-left:0;border-radius:0 6px 6px 0}
+.missing-box{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:10px 12px;font-size:13px}
+.missing-box.done{background:var(--ok-soft);color:var(--ok)}
+.missing-box b{font-weight:600}
+.missing-box .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip-btn{border:1px solid currentColor;background:transparent;color:inherit;border-radius:99px;padding:1px 9px;font-size:12px;cursor:pointer}
+.auto{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.auto dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:13px}
+.auto dt{color:var(--muted)}
+.auto dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.auto dd.none{color:var(--muted);font-style:italic}
+.logo-drop{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface-2)}
+.logo-drop img{max-height:40px;max-width:140px;object-fit:contain;background:#fff;border-radius:4px;padding:3px}
+.logo-drop .ph{width:44px;height:40px;border-radius:5px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:11px}
+.file-label{cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Clause list */
+.cl{border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.cl.off{background:var(--surface-2)}
+.cl.off .cl-name{color:var(--muted)}
+.cl-row{display:flex;align-items:center;gap:8px;padding:8px 10px}
+.cl-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);flex:none}
+.cl-name{flex:1;font-weight:500;cursor:pointer;min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline}
+.cl-name .chips{flex-basis:100%;padding-left:24px}
+.cl-name .chips:empty{display:none}
+.cl-num{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;min-width:18px}
+.cl-tools{display:flex;gap:2px;flex:none}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font-size:11px;padding:1px 7px;border-radius:99px;font-weight:500;white-space:nowrap}
+.chip.edited{background:var(--accent-soft);color:var(--accent)}
+.chip.updated{background:var(--warn-soft);color:var(--warn)}
+.chip.custom{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.cl .cl-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cl-snip{margin:0 12px 10px 46px;padding:0;color:var(--muted);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cl-edit{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
+.cl-edit .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.add-row{display:flex;gap:8px;flex-wrap:wrap}
+.add-row select{flex:1;min-width:180px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.svc-list{display:flex;flex-direction:column;gap:6px}
+.svc{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;background:var(--surface)}
+.svc:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.svc input{width:16px;height:16px;accent-color:var(--accent);margin-top:2px;flex:none}
+.svc > span{display:flex;flex-direction:column;gap:1px}
+.svc b{font-weight:600}
+.svc-list.is-missing .svc{border-color:color-mix(in srgb, var(--warn) 55%, var(--line))}
+.checks.col{flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+
+/* Paper */
+.paper{background:var(--paper);color:var(--paper-ink);max-width:780px;margin:0 auto;padding:60px 72px 72px;box-shadow:var(--shadow);border-radius:3px;font:15px/1.6 var(--font-doc);color-scheme:light}
+@media (max-width: 600px){.paper{padding:32px 22px}}
+.lh{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:16px;border-bottom:1.5px solid var(--paper-ink);margin-bottom:28px}
+.lh img{max-height:52px;max-width:200px;object-fit:contain}
+.lh-name{font-weight:700;font-size:19px;letter-spacing:.01em}
+.lh-co{text-align:right;font:12px/1.5 var(--font-ui);color:var(--paper-muted);white-space:pre-line}
+.lh-co b{color:var(--paper-ink);font-weight:600;font-size:12.5px}
+.for{display:flex;flex-direction:column;align-items:center;gap:4px;margin:-8px 0 18px}
+.for img{max-height:44px;max-width:180px;object-fit:contain}
+.for span{font:11.5px var(--font-ui);color:var(--paper-muted);letter-spacing:.04em}
+.doc-title{text-align:center;font-size:20px;font-weight:700;letter-spacing:.08em;margin:0 0 6px}
+.doc-meta{text-align:center;font:12px var(--font-ui);color:var(--paper-muted);margin:0 0 26px;font-variant-numeric:tabular-nums}
+.paper p{margin:0 0 12px}
+.sec{margin:0 0 16px}
+.sec h2{font-size:15px;font-weight:700;margin:0 0 6px}
+.sec h2 .n{display:inline-block;min-width:26px}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;break-inside:avoid}
+.sig .party{font-weight:700;text-transform:uppercase;font-size:13.5px;letter-spacing:.03em;min-height:2.6em}
+.sig .line{border-bottom:1px solid var(--paper-ink);height:40px;margin-bottom:4px}
+.sig .lbl{font:11.5px var(--font-ui);color:var(--paper-muted)}
+.sig .kv{font-size:14px;margin-top:6px}
+.paper .mf{border-radius:3px;transition:background .15s}
+.sheets.hl .mf{background:var(--mf);color:var(--mf-ink);box-shadow:0 0 0 1px var(--mf)}
+.paper .mf.miss{background:var(--miss);color:var(--miss-ink);box-shadow:0 0 0 1px var(--miss);cursor:pointer;font:600 12.5px var(--font-ui);padding:0 3px}
+.paper .mf.miss:hover{filter:brightness(.95)}
+.paper .mf.miss::before{content:"["} .paper .mf.miss::after{content:"]"}
+.ppl{white-space:pre-line}
+.sheets{display:flex;flex-direction:column;gap:22px;--brand:#24467A;--brand-2:#FFE309}
+.sheets .paper{font-family:var(--font-doc);font-size:14.5px;width:100%}
+.paper h2.part{font:700 15px/1.3 var(--font-doc);color:var(--brand);text-transform:uppercase;letter-spacing:.06em;margin:30px 0 12px;padding-top:10px;border-top:3px solid var(--brand-2);display:inline-block}
+.paper h2.part + .sec{margin-top:4px}
+.sec h3{font-size:15px;font-weight:700;margin:0 0 6px}
+.sec h3 .n{display:inline-block;min-width:26px}
+.sec .ind{padding-left:26px}
+.paper ul.dl{margin:0 0 12px;padding-left:22px}
+.paper ul.dl li{margin:2px 0}
+.paper ul.dl li.l1{margin-left:22px;list-style:circle}
+.paper ul.dl li.l2{margin-left:44px;list-style:square}
+.paper ul.dl li.l3{margin-left:66px;list-style:circle}
+.tbl-wrap{overflow-x:auto;margin:4px 0 14px}
+.dtbl{border-collapse:collapse;width:100%;font-size:13.5px}
+.dtbl th{background:var(--brand-2);text-align:left;font-weight:700}
+.dtbl th,.dtbl td{border:1px solid #d6d6d6;padding:6px 9px;vertical-align:top}
+.paper.cover{display:flex;flex-direction:column;align-items:center;text-align:center;aspect-ratio:8.5/11;padding:70px 64px 0;position:relative;overflow:hidden}
+.cv-top{margin-top:20px}
+.cv-logo{max-height:120px;max-width:280px;object-fit:contain}
+.cv-mid{margin-top:34px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.cv-rule{width:56px;height:5px;background:var(--brand-2);margin-bottom:14px}
+.cv-event{font-size:34px;line-height:1.15;font-weight:700;margin:0;text-wrap:balance}
+.cv-year{font-size:22px;color:var(--paper-muted)}
+.cv-sub{font:700 12.5px var(--font-doc);letter-spacing:.14em;color:var(--brand);margin-top:8px}
+.cv-img{max-width:100%;max-height:240px;object-fit:contain;margin-top:30px}
+.cv-prep{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:auto;width:100%;font-size:13.5px;line-height:1.5}
+.cv-prep .lab{display:block;font-weight:700;font-size:11px;letter-spacing:.12em;color:var(--brand);margin-bottom:4px}
+.cv-date{font-size:12.5px;color:var(--paper-muted);margin:18px 0 26px}
+.cv-band{width:calc(100% + 128px);margin:0 -64px;background:#1c1c1e;color:#fff;border-top:4px solid var(--brand-2);padding:16px 64px;display:flex;justify-content:space-between;gap:16px;font-size:12px;text-align:left;flex-wrap:wrap}
+.cv-band span{color:#d2d2d2}
+.lt-addr{display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:14px;line-height:1.5;margin-bottom:18px}
+.lt-date{margin-top:6px}
+.lt-sign{margin-top:22px;line-height:1.5}
+.lh{border-bottom-color:var(--paper-ink);position:relative}
+.lh::after{content:"";position:absolute;left:0;bottom:-2.5px;width:44px;height:4px;background:var(--brand-2)}
+details.fold{border:1px solid var(--line);border-radius:var(--r);padding:0 12px;background:var(--surface)}
+details.fold summary{cursor:pointer;padding:10px 0;display:flex;flex-direction:column;gap:2px;font-weight:600;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+details.fold summary .hint{text-transform:none;letter-spacing:0;font-weight:400}
+details.fold[open]{padding-bottom:12px}
+.cl-part{border:0;border-top:2px solid var(--line);padding-top:4px;margin-top:6px}
+.cl-part .cl-name{font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.cl-part.off .cl-name{color:var(--muted)}
+.tag.strong{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.tag.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.trow.part .t{font-weight:600;text-transform:uppercase;font-size:12px;letter-spacing:.05em;color:var(--accent)}
+
+/* Library */
+.lib{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+@media (max-width: 860px){.lib{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:12px}
+.tpl{padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.tpl h3{font-size:14.5px;font-weight:600}
+.tpl p{margin:0;color:var(--muted);font-size:12.5px}
+.tpl .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.cat{margin-bottom:6px}
+.cat h3{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 14px 6px}
+.lc{display:flex;gap:12px;padding:10px 14px;border-top:1px solid var(--line);align-items:flex-start}
+.lc:first-of-type{border-top:0}
+.lc-main{flex:1;min-width:0}
+.lc-main b{font-weight:600}
+.lc-main p{margin:2px 0 0;color:var(--muted);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.tokens{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+.token{font:12px ui-monospace, SFMono-Regular, Menlo, monospace;border:1px solid var(--line);background:var(--surface-2);border-radius:5px;padding:2px 7px;cursor:pointer;color:var(--ink)}
+.token:hover{border-color:var(--accent);color:var(--accent)}
+details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
+
+/* Settings */
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width: 760px){.settings{grid-template-columns:1fr}}
+.settings .card{padding:16px}
+
+/* Modal + toast */
+.modal-bg{position:fixed;inset:0;background:rgba(10,15,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:50;overflow:auto}
+.modal{background:var(--surface);border-radius:10px;box-shadow:var(--shadow);width:100%;max-width:640px;display:flex;flex-direction:column}
+.modal.wide{max-width:760px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal-head h2{font-size:16px;font-weight:600}
+.modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.modal-foot .left{margin-right:auto}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pick button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.pick button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.pick b{font-weight:600}
+.pick span{font-size:12.5px;color:var(--muted)}
+.trow{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.trow .t{flex:1;min-width:0}
+.trow label{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.tlist{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.checks{display:flex;flex-wrap:wrap;gap:8px 16px}
+.checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);z-index:60;max-width:90vw}
+</style>
+<link href="brand.css" rel="stylesheet">
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand" id="brand"></div>
+    <nav class="nav" aria-label="Main">
+      <a href="#contracts" data-nav="contracts">Contracts</a>
+      <a href="#library" data-nav="library">Clause library</a>
+      <a href="#settings" data-nav="settings">Company settings</a>
+    </nav>
+    <div class="sync" id="sync" role="status"><span class="dot"></span><span>Connecting…</span></div>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark mode"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="modal-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+
+<script src="jspdf.umd.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ---------- Field definitions ---------- */
+const FIELDS = [
+  {key:'client_name', label:'Client legal name (show management / association)', group:'client', ph:'Acme Medical Association, Inc.', always:true, full:true},
+  {key:'client_contact', label:'Contact / signer name', group:'client', ph:'Dana Whitfield', always:true},
+  {key:'client_contact_title', label:'Contact title', group:'client', ph:'Director of Meetings', always:true},
+  {key:'client_email', label:'Contact email', group:'client', ph:'name@client.com'},
+  {key:'client_phone', label:'Contact phone', group:'client', ph:'(407) 555-0100'},
+  {key:'client_address', label:'Billing address', group:'client', type:'textarea', ph:'Street\nCity, State ZIP', full:true, addr:true},
+  {key:'event_name', label:'Event / show name', group:'event', ph:'Annual Leadership Summit', full:true},
+  {key:'event_year', label:'Event year', group:'event', ph:'2027'},
+  {key:'contract_years', label:'Year(s) of contract', group:'event', ph:'2027–2029'},
+  {key:'contract_term', label:'Contract term', group:'event', ph:'Three (3) years', full:true},
+  {key:'venue', label:'Venue', group:'event', ph:'Orange County Convention Center', full:true},
+  {key:'venue_address', label:'Venue address (direct-to-site)', group:'event', type:'textarea', ph:'Street\nCity, State ZIP', full:true},
+  {key:'program_location', label:'City, state, country', group:'event', ph:'Orlando, FL, USA', full:true},
+  {key:'show_start', label:'Show start', group:'event', type:'date'},
+  {key:'show_end', label:'Show end', group:'event', type:'date'},
+  {key:'booth_number', label:'Booth number', group:'event', ph:'1245'},
+  {key:'event_schedule', label:'Schedule (move-in, show hours, tear-down)', group:'event', type:'textarea', rows:7, full:true,
+    ph:'**Move-in**\n- Monday, May 10 • GSC setup & show management\n**Expo hours**\n- Wednesday, May 12 • 8:00 a.m. – 5:00 p.m.\n**Tear-down**\n- Friday, May 14 • 5:00 – 9:00 p.m.'},
+  {key:'contract_number', label:'Agreement number', group:'deal', always:true},
+  {key:'offer_expires', label:'Offer expires', group:'deal', type:'date'},
+  {key:'rep_name', label:'Sales rep name', group:'deal', ph:'Your name'},
+  {key:'rep_title', label:'Sales rep title', group:'deal', ph:'Account Executive'},
+  {key:'rep_email', label:'Sales rep email', group:'deal', ph:'name@company.com'},
+  {key:'rep_phone', label:'Sales rep phone', group:'deal', ph:'(407) 555-0100'},
+  {key:'project_name', label:'Project name', group:'deal', ph:'Brand refresh'},
+  {key:'scope_summary', label:'Scope of services', group:'deal', type:'textarea', ph:'What you will do for the client', full:true},
+  {key:'deliverables', label:'Deliverables', group:'deal', type:'textarea', ph:'One per line', full:true},
+  {key:'project_timeline', label:'Timeline', group:'deal', ph:'Six weeks from deposit'},
+  {key:'revision_rounds', label:'Revision rounds', group:'deal', type:'number', suffix:'rounds', def:'2'},
+  {key:'purpose', label:'Purpose of sharing information', group:'deal', type:'textarea', ph:'evaluating a potential project together', full:true},
+  {key:'fee', label:'Total fee', group:'money', type:'money', ph:'0.00'},
+  {key:'deposit_pct', label:'Deposit', group:'money', type:'number', suffix:'%', def:'50'},
+  {key:'payment_days', label:'Invoices due in', group:'money', type:'number', suffix:'days', def:'15'},
+  {key:'late_fee_pct', label:'Late interest', group:'money', type:'number', suffix:'% / mo', def:'1.5'},
+  {key:'balance_due_days', label:'Balance due', group:'money', type:'number', suffix:'days before show', def:'30'},
+  {key:'effective_date', label:'Effective date', group:'terms', type:'date'},
+  {key:'term_months', label:'Term', group:'terms', type:'number', suffix:'months', def:'12'},
+  {key:'termination_days', label:'Termination notice', group:'terms', type:'number', suffix:'days', def:'30'},
+  {key:'confidentiality_years', label:'Confidentiality lasts', group:'terms', type:'number', suffix:'years', def:'3'},
+  {key:'governing_state', label:'Governing law (state)', group:'terms', ph:'Florida', def:'Florida'},
+  {key:'cancel_days', label:'Full charge if cancelled within', group:'terms', type:'number', suffix:'days of show', def:'30'},
+  {key:'straight_time_hours', label:'Straight-time hours', group:'terms', def:'8:00 a.m. to 4:30 p.m., Monday through Friday', full:true},
+  {key:'av_change_deadline', label:'AV order changes accepted until', group:'terms', def:'14 days before the show start date', full:true},
+  {key:'artwork_deadline', label:'Artwork due', group:'terms', def:'21 days before the show start date', full:true},
+  {key:'floorplan_revisions', label:'Free floor plan revision rounds', group:'terms', def:'two (2)'},
+  {key:'invoice_due_days', label:'Invoices due (Terms & Conditions)', group:'terms', type:'number', suffix:'days', def:'30'},
+  {key:'dispute_days', label:'Invoice disputes within', group:'terms', type:'number', suffix:'business days', def:'10'},
+  {key:'deposit_initial_pct', label:'Deposit at signing', group:'terms', type:'number', suffix:'%', def:'25'},
+  {key:'deposit_second_pct', label:'Second deposit', group:'terms', type:'number', suffix:'%', def:'50'},
+  {key:'deposit_second_days', label:'Second deposit due', group:'terms', type:'number', suffix:'days before move-in', def:'45'},
+  {key:'cure_days', label:'Cure period for breach', group:'terms', type:'number', suffix:'days', def:'30'},
+  {key:'cancel_pct_180', label:'Cancellation charge, more than 180 days out', group:'terms', type:'number', suffix:'%', def:'10'},
+  {key:'cancel_pct_121', label:'Cancellation charge, 121–180 days out', group:'terms', type:'number', suffix:'%', def:'25'},
+  {key:'cancel_pct_61', label:'Cancellation charge, 61–120 days out', group:'terms', type:'number', suffix:'%', def:'50'},
+  {key:'cancel_pct_31', label:'Cancellation charge, 31–60 days out', group:'terms', type:'number', suffix:'%', def:'75'},
+  {key:'cancel_pct_30', label:'Cancellation charge, 30 days or fewer', group:'terms', type:'number', suffix:'%', def:'100'},
+  {key:'escalation_pct', label:'Annual price increase (multi-year)', group:'terms', type:'number', suffix:'%', def:'3'},
+  {key:'freight_liability_terms', label:'Freight liability limit', group:'terms', def:'$0.50 per pound per article, with a maximum of $100.00 per item or $1,500.00 per shipment, whichever is less', full:true},
+  // Rates & pricing (red items in the master contract)
+  {key:'dec_st', label:'Decorator labor, straight time (per hour)', group:'rates', type:'money', def:'88.50'},
+  {key:'team_st', label:'Teamster labor, straight time (per hour)', group:'rates', type:'money', def:'86.00'},
+  {key:'sm_labor_discount', label:'Show management labor discount', group:'rates', type:'number', suffix:'%', def:'20'},
+  {key:'st_window', label:'Straight-time window, Mon–Fri', group:'rates', def:'6 am / 10 pm'},
+  {key:'mh_st', label:'Material handling, straight time (per 100 lbs.)', group:'rates', type:'money', def:'195.00'},
+  {key:'mh_ot', label:'Material handling, overtime (per 100 lbs.)', group:'rates', type:'money', def:'253.50'},
+  {key:'sph_pct', label:'Special handling surcharge', group:'rates', type:'number', suffix:'%', def:'30'},
+  {key:'mh_discount', label:'Show management material handling discount', group:'rates', type:'number', suffix:'%', def:'10'},
+  {key:'free_weight', label:'Complimentary freight allowance', group:'rates', suffix:'lbs.', def:'25,000'},
+  {key:'shipping_discount', label:'Shipping / point-to-point discount', group:'rates', type:'number', suffix:'%', def:'25'},
+  {key:'std_furn_discount', label:'Standard furniture discount', group:'rates', type:'number', suffix:'%', def:'50'},
+  {key:'custom_furn_discount', label:'Custom furniture (AFR) discount', group:'rates', type:'number', suffix:'%', def:'20'},
+  {key:'specialty_fee', label:'Specialty items coordination fee', group:'rates', type:'number', suffix:'%', def:'15'},
+  {key:'carpet_rate', label:"Carpet, 9' and 10' (per linear foot)", group:'rates', type:'money', def:'9.50'},
+  {key:'aisle_carpet_rate', label:'Aisle & area carpet (per linear foot)', group:'rates', type:'money', def:'7.50'},
+  {key:'carpet_logo_rate', label:'Cut-in carpet & logos (per sq. ft.)', group:'rates', type:'money', def:'18.00'},
+  {key:'cleaning_rate', label:'Cleaning (per person-hour)', group:'rates', type:'money', def:'36.50'},
+  {key:'drape_free_ft', label:'Complimentary masking drape', group:'rates', type:'number', suffix:'linear ft.', def:'200'},
+  {key:'drape_3', label:"Drape 3' (per linear foot)", group:'rates', type:'money', def:'1.00'},
+  {key:'drape_8', label:"Drape 8' (per linear foot)", group:'rates', type:'money', def:'1.25'},
+  {key:'drape_12', label:"Drape 12' (per linear foot)", group:'rates', type:'money', def:'8.00'},
+  {key:'drape_16', label:"Drape 16' (per linear foot)", group:'rates', type:'money', def:'16.00'},
+  {key:'booth_nsf', label:'Exhibit booths (per NSF)', group:'rates', type:'money', def:'0.85'},
+  {key:'lounge_nsf', label:'Lounge area (per NSF)', group:'rates', type:'money', def:'0.85'},
+  {key:'booth_min', label:'Booth minimum', group:'rates', type:'number', suffix:'booths', def:'150'},
+  {key:'booth_size', label:'In-line booth size', group:'rates', def:"10' x 10'"},
+  {key:'booth_pkg', label:'In-line booth package', group:'rates', type:'money', def:'85.00'},
+  {key:'table_price', label:"6' x 30\" skirted table", group:'rates', type:'money', def:'99.50'},
+  {key:'chair_price', label:'Padded chair', group:'rates', type:'money', def:'71.50'},
+  {key:'basket_price', label:'Wastepaper basket', group:'rates', type:'money', def:'19.50'},
+  {key:'stanchion_price', label:'Stanchion', group:'rates', type:'money', def:'49.50'},
+  {key:'lounge_ratio', label:'One free lounge for every', group:'rates', type:'number', suffix:'booths sold', def:'25'},
+  {key:'extra_lounge', label:'Each additional lounge', group:'rates', type:'money', def:'80.00'},
+  {key:'reg_counters', label:'Complimentary registration counters', group:'rates', def:'three (3)'},
+  {key:'reg_value', label:'Registration area value', group:'rates', type:'money', def:'2500.00'},
+  {key:'entrance_value', label:'Entrance unit value (up to)', group:'rates', type:'money', def:'3500.00'},
+  {key:'branding_discount', label:'Entrance branding discount', group:'rates', type:'number', suffix:'%', def:'20'},
+  {key:'storage_days', label:'Free advance storage', group:'rates', type:'number', suffix:'days', def:'30'},
+  {key:'fedex_fee', label:'FedEx convenience fee', group:'rates', type:'number', suffix:'%', def:'35'},
+  {key:'gfx_sm_ss_early', label:"Graphics: 22\" x 28\" single-sided, 21+ days before set", group:'rates', type:'money', def:'45.00'},
+  {key:'gfx_sm_ss_late', label:"Graphics: 22\" x 28\" single-sided, within 21 days / on-site", group:'rates', type:'money', def:'80.00'},
+  {key:'gfx_sm_ds_early', label:"Graphics: 22\" x 28\" double-sided, 21+ days before set", group:'rates', type:'money', def:'55.00'},
+  {key:'gfx_sm_ds_late', label:"Graphics: 22\" x 28\" double-sided, within 21 days / on-site", group:'rates', type:'money', def:'105.00'},
+  {key:'gfx_m_ss_early', label:"Graphics: 1 m x 8' single-sided, 21+ days before set", group:'rates', type:'money', def:'165.00'},
+  {key:'gfx_m_ss_late', label:"Graphics: 1 m x 8' single-sided, within 21 days / on-site", group:'rates', type:'money', def:'280.00'},
+  {key:'gfx_m_ds_early', label:"Graphics: 1 m x 8' double-sided, 21+ days before set", group:'rates', type:'money', def:'232.50'},
+  {key:'gfx_m_ds_late', label:"Graphics: 1 m x 8' double-sided, within 21 days / on-site", group:'rates', type:'money', def:'420.00'},
+  {key:'gfx_misc_early', label:"Graphics: Misc. graphics (per sq. ft.), 21+ days before set", group:'rates', type:'money', def:'17.50'},
+  {key:'gfx_misc_late', label:"Graphics: Misc. graphics (per sq. ft.), within 21 days / on-site", group:'rates', type:'money', def:'19.50'},
+  {key:'gfx_ban_ss_early', label:"Graphics: Banners single-sided (per sq. ft.), 21+ days before set", group:'rates', type:'money', def:'17.50'},
+  {key:'gfx_ban_ss_late', label:"Graphics: Banners single-sided (per sq. ft.), within 21 days / on-site", group:'rates', type:'money', def:'19.50'},
+  {key:'gfx_ban_ds_early', label:"Graphics: Banners double-sided (per sq. ft.), 21+ days before set", group:'rates', type:'money', def:'22.50'},
+  {key:'gfx_ban_ds_late', label:"Graphics: Banners double-sided (per sq. ft.), within 21 days / on-site", group:'rates', type:'money', def:'25.50'},
+  {key:'gfx_design_early', label:"Graphics: Design rate ST (per hour), 21+ days before set", group:'rates', type:'money', def:'85.00'},
+  {key:'gfx_design_late', label:"Graphics: Design rate ST (per hour), within 21 days / on-site", group:'rates', type:'money', def:'85.00'},
+  // Proposal lists (red items that change per client)
+  {key:'union_city', label:'Show city for union labor', group:'lists', def:'Austin'},
+  {key:'teamsters_local', label:'Teamsters local', group:'lists', def:'Teamsters, Local 657'},
+  {key:'decorators_local', label:'Decorators local', group:'lists', def:'Decorators, Local 756'},
+  {key:'complimentary_items', label:'Complimentary equipment & services (Addendum A)', group:'lists', type:'textarea', rows:8, full:true,
+    def:'- Floor plans\n  - Provided at no charge\n- Exhibitor services\n  - Provided at no charge\n- Advance warehouse storage\n  - Provided at no charge 30 days before the event set.\n- Shipping/freight – show management allowance, discounts\n  - We proudly offer our point-to-point service at a 25% discount off standard shipping rates.\n- A designated employee present on-site during all show hours\n  - Ortiz&Co. will staff the event with a dedicated team onsite for the duration of the program.\n- Registration area\n  - Three (3) registration counters, backup furniture, rope & stanchion will be provided at no charge.'},
+  {key:'booth_package_items', label:'In-line booth package includes', group:'lists', type:'textarea', rows:3, full:true,
+    def:"- Floor marking.\n- 8' high back drape in white (4 panels) and 3' high side rails in white.\n- Identification signs 44\" x 7\"."},
+  {key:'special_equipment', label:'Exhibitor specialty equipment (hall access)', group:'lists', type:'textarea', rows:6, full:true,
+    def:'- Cryo Chambers – Onsite Delivery and crew\n- Infrared Sauna – Onsite Delivery and crew\n- Plunge Baths – Onsite Delivery and crew\n- Pure wave – Onsite Delivery and crew\n- HOCATT – Onsite Delivery and crew\n- Vehicle/Airstream\n- Two-story builds (using a third-party crew to build): the third party must provide a COI before setup.'},
+  {key:'references', label:'References', group:'lists', type:'textarea', rows:4, full:true,
+    def:'- Reference name, title, company – cell: 000-000-0000\n- Reference name, title, company – cell: 000-000-0000'},
+  {key:'comparable_events', label:'Comparable events', group:'lists', type:'textarea', rows:5, full:true,
+    def:'- Orthopaedic Summit (Medical) trade show – 150 exhibitors, 110,000 lbs. of freight, and custom projects\n- Pax 8 (IT cloud storage) trade show\n  - US event: 150 exhibitors, 90,000 kg of cargo, and custom projects\n  - Berlin event: 50 turnkey exhibits, 50,000 kg of cargo, and custom projects\n- Acumatica (Tech services) trade show – 150 custom turnkey booths, 40,000 kg of cargo, and custom projects\n- Shoulder 360 (Medical) trade show and audio-visual services – 80 exhibitors, 70,000 lbs. of freight, and custom projects'},
+];
+const FMAP = Object.fromEntries(FIELDS.map(f=>[f.key,f]));
+const GROUPS = [['client','Client'],['event','Event'],['deal','Agreement & sales rep'],['money','Fees & payment'],['terms','Dates & legal terms'],['rates','Rates & pricing'],['lists','Proposal lists']];
+const FOLDED = new Set(['rates','lists']);
+const COMPANY = {
+  company_name:{label:'Your company legal name', s:'companyName'},
+  company_brand:{label:'Your brand name', s:'brandName'},
+  company_address:{label:'Your company address', s:'companyAddress', addr:true},
+  company_email:{label:'Your notice email', s:'companyEmail'},
+  company_signer:{label:'Your signer name', s:'signerName'},
+  company_signer_title:{label:'Your signer title', s:'signerTitle'},
+};
+const r2 = n => Math.round(n*100)/100;
+const mult = (k, x) => f => { const n=num(f[k]); return n==null ? '' : fmtMoney(r2(n*x)); };
+const smult = (k, x) => f => { const n=num(f[k]), d=num(f.sm_labor_discount); return (n==null||d==null) ? '' : fmtMoney(r2(r2(n*(1-d/100))*x)); };
+const COMPUTED = {
+  fee_words:{label:'Fee in words', deps:['fee'], fn:f=>{ const n=num(f.fee); return n==null?'':feeWords(n); }},
+  deposit_amount:{label:'Deposit amount', deps:['fee','deposit_pct'], fn:f=>{ const a=num(f.fee), p=num(f.deposit_pct); return (a==null||p==null)?'':fmtMoney(Math.round(a*p)/100); }},
+  balance_amount:{label:'Balance due', deps:['fee','deposit_pct'], fn:f=>{ const a=num(f.fee), p=num(f.deposit_pct); return (a==null||p==null)?'':fmtMoney(a - Math.round(a*p)/100); }},
+  end_date:{label:'End date', deps:['effective_date','term_months'], fn:f=>{ const d=endDate(f.effective_date, num(f.term_months)); return d?fmtDate(d):''; }},
+  show_dates:{label:'Show dates', deps:['show_start','show_end'], fn:f=>showDates(f.show_start, f.show_end)},
+  dec_ot:{label:'Decorator overtime (1½×)', deps:['dec_st'], fn:mult('dec_st',1.5)},
+  dec_dt:{label:'Decorator double time (2×)', deps:['dec_st'], fn:mult('dec_st',2)},
+  team_ot:{label:'Teamster overtime (1½×)', deps:['team_st'], fn:mult('team_st',1.5)},
+  team_dt:{label:'Teamster double time (2×)', deps:['team_st'], fn:mult('team_st',2)},
+  sm_dec_st:{label:'Show mgmt decorator ST', deps:['dec_st','sm_labor_discount'], fn:smult('dec_st',1)},
+  sm_dec_ot:{label:'Show mgmt decorator OT', deps:['dec_st','sm_labor_discount'], fn:smult('dec_st',1.5)},
+  sm_dec_dt:{label:'Show mgmt decorator DT', deps:['dec_st','sm_labor_discount'], fn:smult('dec_st',2)},
+  sm_team_st:{label:'Show mgmt teamster ST', deps:['team_st','sm_labor_discount'], fn:smult('team_st',1)},
+  sm_team_ot:{label:'Show mgmt teamster OT', deps:['team_st','sm_labor_discount'], fn:smult('team_st',1.5)},
+  sm_team_dt:{label:'Show mgmt teamster DT', deps:['team_st','sm_labor_discount'], fn:smult('team_st',2)},
+  today:{label:"Today's date", deps:[], fn:()=>fmtDate(new Date())},
+  services_list:{label:'Services', deps:[]},
+};
+const SIG_KEYS = ['company_name','company_signer','company_signer_title','client_name','client_contact','client_contact_title','contract_number','effective_date'];
+const COVER_KEYS = ['event_name','event_year','client_contact','client_contact_title','client_name','rep_name','rep_title'];
+const LETTER_KEYS = ['client_contact','client_contact_title','client_name','client_address','client_phone','rep_name','rep_title','rep_email','rep_phone','event_name'];
+const TOKEN_RE = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
+
+/* ---------- State ---------- */
+const S = {
+  db:null, user:null, dl:null, me:null, canEditLib:false, canWrite:true, dbState:'connecting',
+  settings:{}, clauses:{}, templates:{}, services:{}, contracts:{}, openGroups:new Set(), myName:'', assetCache:{}, contractOrder:[], names:{},
+  route:'contracts', editId:null, draft:null, tab:'details', hl:true, expanded:new Set(),
+  dirty:false, writing:false, again:false, saveT:null, saveState:'saved', lastSavedAt:0, remoteNote:false,
+  filter:'all', q:'', libQ:'', settingsDirty:false, readOnly:false,
+};
+
+/* ---------- Utilities ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const titleCase = k => k.replace(/_/g,' ').replace(/\b\w/g, c=>c.toUpperCase());
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g,'')); return isFinite(n) ? n : null; };
+const fmtMoney = n => '$' + n.toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2});
+const pad = n => String(n).padStart(2,'0');
+const isoToday = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+function fmtDate(v){
+  if(v instanceof Date) return v.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v||''); if(!m) return v||'';
+  return fmtDate(new Date(+m[1], +m[2]-1, +m[3]));
+}
+function endDate(iso, months){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m || months==null) return null;
+  const y=+m[1], mo=+m[2]-1, d=+m[3];
+  const tm = mo + Math.round(months); const ty = y + Math.floor(tm/12); const mm = ((tm%12)+12)%12;
+  const last = new Date(ty, mm+1, 0).getDate();
+  const dt = new Date(ty, mm, Math.min(d,last)); dt.setDate(dt.getDate()-1); return dt;
+}
+const ONES=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+const TENS=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+function w3(n){ let s=''; if(n>=100){ s+=ONES[Math.floor(n/100)]+' Hundred'; n%=100; if(n) s+=' '; } if(n>=20){ s+=TENS[Math.floor(n/10)]; if(n%10) s+='-'+ONES[n%10]; } else if(n>0) s+=ONES[n]; return s; }
+function words(n){ if(n===0) return 'Zero'; const u=['','Thousand','Million','Billion']; const parts=[]; let i=0; while(n>0 && i<u.length){ const c=n%1000; if(c) parts.unshift(w3(c)+(u[i]?' '+u[i]:'')); n=Math.floor(n/1000); i++; } return parts.join(' '); }
+function feeWords(a){ const t=Math.round(a*100), d=Math.floor(t/100), c=t%100; return `${words(d)}${c?` and ${pad(c)}/100`:''} Dollars (${fmtMoney(a)})`; }
+function relTime(ts){ if(!ts) return ''; const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<86400*7) return Math.floor(s/86400)+'d ago'; return new Date(ts).toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}); }
+const slug = s => String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'contract';
+
+function toast(msg){ const r=$('#toast-root'); r.innerHTML=`<div class="toast">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t=setTimeout(()=>{ r.innerHTML=''; }, 3200); }
+
+/* ---------- Merge field resolution ---------- */
+const flat = s => String(s||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).join(', ');
+function showDates(a, b){
+  const p = x => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(x||''); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; };
+  const A=p(a), B=p(b); if(!A && !B) return ''; if(!B || +A===+B) return fmtDate(A||B); if(!A) return fmtDate(B);
+  const mo = d => d.toLocaleDateString('en-US',{month:'long'});
+  if(A.getFullYear()===B.getFullYear() && A.getMonth()===B.getMonth()) return `${mo(A)} ${A.getDate()}–${B.getDate()}, ${A.getFullYear()}`;
+  if(A.getFullYear()===B.getFullYear()) return `${mo(A)} ${A.getDate()} – ${mo(B)} ${B.getDate()}, ${A.getFullYear()}`;
+  return `${fmtDate(A)} – ${fmtDate(B)}`;
+}
+function shortDates(a, b){ // compact dates for the contracts table; contracts themselves use showDates
+  const p = x => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(x||''); return m ? {y:m[1], d:`${+m[2]}/${+m[3]}`} : null; };
+  const f = x => `${x.d}/${x.y.slice(2)}`; const A=p(a), B=p(b);
+  if(!A || !B) return A||B ? f(A||B) : '';
+  if(a===b) return f(A);
+  return A.y===B.y ? `${A.d}–${f(B)}` : `${f(A)}–${f(B)}`;
+}
+const fieldDefault = k => { const d = S.settings.defaults || {}; return d[k] != null && d[k] !== '' ? d[k] : FMAP[k]?.def; };
+function resolve(key, c){
+  const f = c.fields || {};
+  if(COMPANY[key]){ const raw = (S.settings[COMPANY[key].s]||'').trim() || (key==='company_brand' ? (S.settings.companyName||'').trim() : ''); return {v: COMPANY[key].addr ? flat(raw) : raw, label:COMPANY[key].label, go:'settings'}; }
+  if(COMPUTED[key]){
+    const C = COMPUTED[key];
+    if(key==='services_list'){ const v=(c.services||[]).map(id=>S.services[id]?.name).filter(Boolean).map(n=>'- '+n).join('\n'); return {v, label:C.label, go:'services'}; }
+    const missDep = C.deps.find(d => !String(f[d]??'').trim());
+    return {v: missDep ? '' : (C.fn(f)||''), label:C.label, go: missDep || C.deps[0] || key};
+  }
+  const def = FMAP[key]; const raw = String(f[key] ?? '').trim();
+  let v = raw;
+  if(raw && def){
+    if(def.type==='date') v = fmtDate(raw);
+    else if(def.type==='money'){ const n=num(raw); v = n==null ? raw : fmtMoney(n); }
+    else if(def.addr) v = flat(raw);
+  }
+  return {v, label: def ? def.label : titleCase(key), go:key};
+}
+const isMulti = k => (FMAP[k] && FMAP[k].type==='textarea' && !FMAP[k].addr) || k==='services_list';
+function expandMulti(text, c){
+  return String(text||'').replace(TOKEN_RE, (m,k)=>{
+    if(!isMulti(k)) return m;
+    const r = resolve(k,c); if(!r.v) return m;
+    return r.v.split('\n').map(line=>{ const mm=/^(\s*[-•]\s+)?(.*)$/.exec(line); return (mm[1]||'') + (mm[2] ? `\u0001${k}\u0002${mm[2]}\u0003` : ''); }).join('\n');
+  });
+}
+const SEG_RE = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\u0001([a-zA-Z0-9_]+)\u0002([^\u0003]*)\u0003/g;
+function segs(text, c){
+  const out=[]; let last=0; const s=String(text||''); SEG_RE.lastIndex=0; let m;
+  while((m=SEG_RE.exec(s))){
+    if(m.index>last) out.push({t:'s', v:s.slice(last, m.index)});
+    if(m[1]){ const r = resolve(m[1], c); out.push({t:'f', key:m[1], v:r.v, label:r.label, go:r.go, missing:!r.v}); }
+    else { const r = resolve(m[2], c); let v=m[3], bb=false; const bm=/^\*\*(.+)\*\*$/.exec(v); if(bm){ v=bm[1]; bb=true; } out.push({t:'f', key:m[2], v, label:r.label, go:r.go, missing:false, bb}); }
+    last = m.index + m[0].length;
+  }
+  if(last<s.length) out.push({t:'s', v:s.slice(last)});
+  // **bold** markup
+  let b=false; const res=[];
+  for(const x of out){
+    if(x.t!=='s'){ res.push({...x, b: b || !!x.bb}); continue; }
+    x.v.split('**').forEach((part,i)=>{ if(i>0) b=!b; if(part) res.push({t:'s', v:part, b}); });
+  }
+  return res;
+}
+function blocks(text, c){
+  const out=[]; const src = expandMulti(text, c);
+  src.split(/\n[ \t]*\n/).forEach(chunk=>{
+    let cur=null;
+    for(const raw of chunk.split('\n')){
+      if(!raw.trim()) continue;
+      const bm = /^([ \t]*)[-•][ \t]+(.*)$/.exec(raw);
+      if(bm){ const lvl=Math.min(3, Math.floor(bm[1].replace(/\t/g,'  ').length/2)); if(!cur||cur.t!=='ul'){ cur={t:'ul', items:[]}; out.push(cur); } cur.items.push({lvl, segs:segs(bm[2],c)}); }
+      else if(raw.includes(' | ')){ if(!cur||cur.t!=='table'){ cur={t:'table', rows:[]}; out.push(cur); } cur.rows.push(raw.split(' | ').map(x=>segs(x.trim(),c))); }
+      else { if(!cur||cur.t!=='p'){ cur={t:'p', lines:[]}; out.push(cur); } cur.lines.push(segs(raw.trim(),c)); }
+    }
+  });
+  return out;
+}
+const plain = (sg, missFmt = l=>`[${l}]`) => sg.map(x => x.t==='s' ? x.v : (x.missing ? missFmt(x.label) : x.v)).join('');
+const allBold = sg => sg.length>0 && sg.every(x=>x.b || (x.t==='s' && !x.v.trim()));
+
+function activeClauses(c){ return (c.clauses||[]).filter(x=>x.on && x.kind!=='part'); }
+function usedKeys(c){
+  const set = new Set(SIG_KEYS);
+  const scan = t => { TOKEN_RE.lastIndex=0; let m; const s=String(t||''); while((m=TOKEN_RE.exec(s))) set.add(m[1]); };
+  scan(c.preamble); scan(c.closing);
+  if(c.cover) COVER_KEYS.forEach(k=>set.add(k));
+  if(c.letterOn){ LETTER_KEYS.forEach(k=>set.add(k)); scan(c.coverLetter); }
+  if(c.repSignature){ set.add('rep_name'); set.add('rep_title'); }
+  activeClauses(c).forEach(x=>{ scan(x.title); scan(x.body); });
+  for(const k of [...set]) if(COMPUTED[k]) COMPUTED[k].deps.forEach(d=>set.add(d));
+  return set;
+}
+function editableKeys(c){
+  const used = usedKeys(c);
+  const known = FIELDS.filter(f => f.always || used.has(f.key)).map(f=>f.key);
+  const other = [...used].filter(k => !FMAP[k] && !COMPANY[k] && !COMPUTED[k]);
+  return {used, known, other};
+}
+function missingList(c){
+  const {used, known, other} = editableKeys(c);
+  const f = c.fields||{}; const out=[];
+  for(const k of [...known, ...other]) if(used.has(k) && !String(f[k]??'').trim()) out.push({key:k, label:resolve(k,c).label, go:k});
+  for(const k of Object.keys(COMPANY)) if(used.has(k) && !resolve(k,c).v) out.push({key:k, label:COMPANY[k].label, go:'settings'});
+  if((used.has('services_list') || c.showServices) && !(c.services||[]).some(id=>S.services[id])) out.unshift({key:'services_list', label:'Services', go:'services'});
+  return out;
+}
+const displayTitle = c => c.title?.trim() || `${(c.fields?.client_name||'').trim() || 'New client'} — ${(c.fields?.event_name||'').trim() || c.templateName || 'Contract'}`;
+const canReword = () => S.canEditLib || S.settings.lockWording === false;
+const canRewordClause = x => canReword() || !!(x && (x.editable || (S.clauses[x.id] && S.clauses[x.id].editable)));
+
+/* ---------- Document model (shared by preview, PDF, Word, text) ---------- */
+const asData = l => !l || !l.src ? null : /^data:/.test(l.src) ? l : (S.assetCache[l.src] ? {...l, src:S.assetCache[l.src]} : l);
+const isData = l => !!(l && /^data:/.test(l.src||''));
+function cacheAsset(src){
+  if(!src || /^data:/.test(src) || S.assetCache[src] || cacheAsset.busy?.[src]) return;
+  (cacheAsset.busy = cacheAsset.busy || {})[src] = true;
+  fetch(src).then(r=>r.ok?r.blob():Promise.reject()).then(b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(b); }))
+    .then(d=>{ S.assetCache[src]=d; if(S.route==='edit') renderPreview(); }).catch(()=>{}).finally(()=>{ delete cacheAsset.busy[src]; });
+}
+function hydrate(c){
+  if(!c || !c.clauses) return false; let n=0;
+  c.clauses = c.clauses.map(x => (x.body==null && S.clauses[x.id]) ? (n++, libCopy(x.id, x.on)) : x);
+  return n>0;
+}
+function brand(){
+  const s = S.settings; const hex = v => /^#?[0-9a-f]{6}$/i.test(v||'') ? (v[0]==='#'?v:'#'+v).toUpperCase() : null;
+  return { color: hex(s.brandColor) || '#24467A', accent: hex(s.accentColor) || '#FFE309', serif: s.docFont==='serif' };
+}
+function lineSegs(raw, key, c){ // address-like multi-line field as lines
+  const v = String((c.fields||{})[key]||'').trim(); const r = resolve(key,c);
+  if(!v) return [segs('{{'+key+'}}', c)];
+  return v.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>[{t:'f', key, v:x, label:r.label, go:key, missing:false, b:false}]);
+}
+function buildModel(c){
+  const R = k => resolve(k,c); const numbered = c.numbered !== false; const st = S.settings;
+  const items=[]; let n=0, pending=null;
+  for(const x of (c.clauses||[])){
+    if(x.kind==='part'){ pending = x.on ? x : null; continue; }
+    if(!x.on) continue;
+    if(pending){ items.push({t:'part', title:segs(pending.title,c)}); pending=null; }
+    n++; items.push({t:'sec', n: numbered ? n : null, title:segs(x.title,c), blocks:blocks(x.body,c)});
+  }
+  const coAddr = String(st.companyAddress||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const brandName = R('company_brand').v;
+  const sig = [
+    {party:segs('{{client_name}}',c), name:segs('{{client_contact}}',c), title:segs('{{client_contact_title}}',c)},
+    {party:segs('{{company_name}}',c), name:segs('{{company_signer}}',c), title:segs('{{company_signer_title}}',c)},
+  ];
+  if(c.repSignature) sig.push({party:[{t:'s', v:'Prepared by', b:false}], name:segs('{{rep_name}}',c), title:segs('{{rep_title}}',c)});
+  return {
+    brand: brand(), brandName,
+    company:{name:(st.companyName||'').trim(), address:coAddr.join('\n'), addrLines:coAddr, email:(st.companyEmail||'').trim(), logo:asData(st.logo)},
+    clientLogo:c.clientLogo||null, clientName:R('client_name').v,
+    title:(c.docTitle||c.templateName||'Agreement').toUpperCase(),
+    meta: segs('Agreement No. {{contract_number}}   ·   Effective {{effective_date}}', c),
+    preamble: blocks(c.preamble, c), sections: items,
+    closingTitle: (c.closingTitle||'').trim() ? segs(c.closingTitle, c) : null,
+    closing: blocks(c.closing, c), sig, number: R('contract_number').v,
+    cover: c.cover ? {
+      event: segs('{{event_name}}',c), year: segs('{{event_year}}',c), subtitle:(c.docTitle||'Proposal').toUpperCase(), image:c.coverImage||null,
+      forLines:[segs('{{client_contact}}',c), segs('{{client_contact_title}}',c), segs('{{client_name}}',c)],
+      byLines:[segs('{{rep_name}}',c), segs('{{rep_title}}',c), [{t:'s', v:brandName||'', b:false}]],
+      date: fmtDate(c.fields?.effective_date || isoToday()),
+    } : null,
+    letter: c.letterOn ? {
+      to:[segs('**{{client_contact}}**',c), segs('{{client_contact_title}}',c), segs('{{client_name}}',c), ...lineSegs(null,'client_address',c), segs('{{client_phone}}',c)],
+      from:[segs('**{{rep_name}}**',c), segs('{{rep_title}}',c), [{t:'s', v:brandName, b:false}], ...coAddr.map(a=>[{t:'s', v:a, b:false}])],
+      date: fmtDate(c.fields?.effective_date || isoToday()),
+      subject: segs('**Subject:** Event Proposal — {{event_name}} {{event_year}}', c),
+      body: blocks(c.coverLetter, c),
+      signoff:[segs('**{{rep_name}}**',c), segs('{{rep_title}}',c), [{t:'s', v:brandName, b:false}], ...coAddr.map(a=>[{t:'s', v:a, b:false}]), segs('{{rep_email}}',c), segs('{{rep_phone}}',c)],
+    } : null,
+  };
+}
+
+/* ---------- Preview HTML ---------- */
+function segHTML(sg){
+  return sg.map(x=>{
+    let h;
+    if(x.t==='s') h = esc(x.v);
+    else if(x.missing) return `<span class="mf miss" role="button" tabindex="0" data-act="goto" data-key="${esc(x.go)}" title="Fill in ${esc(x.label)}">${esc(x.label)}</span>`;
+    else h = `<span class="mf" title="${esc(x.label)}">${esc(x.v)}</span>`;
+    return x.b ? `<b>${h}</b>` : h;
+  }).join('');
+}
+function blocksHTML(bl){
+  return bl.map(b=>{
+    if(b.t==='p') return `<p>${b.lines.map(segHTML).join('<br>')}</p>`;
+    if(b.t==='ul') return `<ul class="dl">${b.items.map(it=>`<li class="l${it.lvl}">${segHTML(it.segs)}</li>`).join('')}</ul>`;
+    const [head, ...rest] = b.rows;
+    return `<div class="tbl-wrap"><table class="dtbl"><thead><tr>${head.map(x=>`<th>${segHTML(x)}</th>`).join('')}</tr></thead><tbody>${rest.map(r=>`<tr>${r.map(x=>`<td>${segHTML(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }).join('');
+}
+const missCo = '<span class="mf miss" role="button" tabindex="0" data-act="goto" data-key="settings">Your company name</span>';
+function letterheadHTML(m){
+  const co = m.company;
+  const left = co.logo ? `<img src="${esc(co.logo.src)}" alt="${esc(co.name||'Company logo')}">` : `<div class="lh-name">${co.name ? esc(co.name) : missCo}</div>`;
+  return `<header class="lh"><div>${left}</div><div class="lh-co">${co.logo && co.name ? `<b>${esc(co.name)}</b>\n` : ''}${esc(co.address)}${co.email?`\n${esc(co.email)}`:''}</div></header>`;
+}
+function previewHTML(c){
+  const m = buildModel(c); const out=[];
+  const L = lines => lines.map(segHTML).join('<br>');
+  if(m.cover){
+    const cv = m.cover, co = m.company;
+    out.push(`<article class="paper cover">
+      <div class="cv-top">${co.logo ? `<img class="cv-logo" src="${esc(co.logo.src)}" alt="${esc(co.name)}">` : `<div class="lh-name">${co.name?esc(co.name):missCo}</div>`}</div>
+      <div class="cv-mid"><div class="cv-rule"></div><h1 class="cv-event">${segHTML(cv.event)}</h1><div class="cv-year">${segHTML(cv.year)}</div><div class="cv-sub">${esc(cv.subtitle)}</div></div>
+      ${cv.image ? `<img class="cv-img" src="${esc(cv.image.src)}" alt="Event artwork">` : ''}
+      <div class="cv-prep"><div><span class="lab">PREPARED FOR</span>${L(cv.forLines)}</div><div><span class="lab">PREPARED BY</span>${L(cv.byLines)}</div></div>
+      <div class="cv-date">${esc(cv.date)}</div>
+      <footer class="cv-band"><b>${esc(co.name || m.brandName || '')}</b><span>${esc(co.addrLines.join(' · '))}</span></footer>
+    </article>`);
+  }
+  if(m.letter){
+    const lt = m.letter;
+    out.push(`<article class="paper">${letterheadHTML(m)}
+      <div class="lt-addr"><div>${L(lt.to)}</div><div>${L(lt.from)}</div></div>
+      <p class="lt-date">${esc(lt.date)}</p><p>${segHTML(lt.subject)}</p>
+      ${blocksHTML(lt.body)}<p class="lt-sign">${L(lt.signoff)}</p></article>`);
+  }
+  const forBlock = m.clientLogo ? `<div class="for"><img src="${esc(m.clientLogo.src)}" alt="Client logo"><span>PREPARED FOR ${esc((m.clientName||'').toUpperCase())}</span></div>` : '';
+  const secs = m.sections.map(s=> s.t==='part' ? `<h2 class="part">${segHTML(s.title)}</h2>` :
+    `<section class="sec"><h3>${s.n!=null?`<span class="n">${s.n}.</span>`:''}${segHTML(s.title)}</h3><div class="${s.n!=null?'ind':''}">${blocksHTML(s.blocks)}</div></section>`).join('');
+  const sig = m.sig.map(p=>`<div><div class="party">${segHTML(p.party)}</div><div class="line"></div><div class="lbl">Signature</div><div class="kv">Name: ${segHTML(p.name)}</div><div class="kv">Title: ${segHTML(p.title)}</div><div class="kv">Date: ______________________</div></div>`).join('');
+  out.push(`<article class="paper">${letterheadHTML(m)}${forBlock}
+    <h1 class="doc-title">${esc(m.title)}</h1><p class="doc-meta">${segHTML(m.meta)}</p>
+    ${blocksHTML(m.preamble)}${secs}${m.closingTitle?`<h2 class="part">${segHTML(m.closingTitle)}</h2>`:''}${blocksHTML(m.closing)}<div class="sig">${sig}</div></article>`);
+  return out.join('');
+}
+
+/* ---------- Plain text ---------- */
+function blocksText(bl){ const L=[]; bl.forEach(b=>{ if(b.t==='p') L.push(b.lines.map(x=>plain(x)).join('\n'),''); else if(b.t==='ul'){ b.items.forEach(it=>L.push('  '.repeat(it.lvl)+'• '+plain(it.segs))); L.push(''); } else { b.rows.forEach(r=>L.push(r.map(x=>plain(x)).join('  |  '))); L.push(''); } }); return L; }
+function plainText(c){
+  const m = buildModel(c); const L=[]; const strip = s => s.replace(/\*\*/g,'');
+  if(m.company.name) L.push(m.company.name);
+  L.push('', m.title, plain(m.meta), '');
+  L.push(...blocksText(m.preamble));
+  m.sections.forEach(s=>{ if(s.t==='part'){ L.push(plain(s.title).toUpperCase(), ''); return; } L.push(`${s.n!=null?s.n+'. ':''}${plain(s.title)}`); L.push(...blocksText(s.blocks)); });
+  if(m.closingTitle) L.push(plain(m.closingTitle).toUpperCase(), '');
+  L.push(...blocksText(m.closing));
+  m.sig.forEach(p=>{ L.push(plain(p.party).toUpperCase(), '', 'Signature: ____________________________', 'Name: '+plain(p.name), 'Title: '+plain(p.title), 'Date: ____________________', ''); });
+  return strip(L.join('\n'));
+}
+
+/* ---------- PDF (jsPDF) ---------- */
+const pdfClean = s => String(s).replace(/•/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/ /g,' ').replace(/½/g,' 1/2').replace(/[^\x00-\xFF]/g,'');
+const hexRgb = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function buildPdf(c){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'letter'});
+  const m = buildModel(c); const B = m.brand;
+  const FONT = B.serif ? 'times' : 'helvetica', SANS='helvetica';
+  const W=612, H=792, M=72, CW=W-2*M, TOP=64, BOT=H-80;
+  const INK=[28,28,30], MUTED=[103,107,115], BRAND=hexRgb(B.color), ACC=hexRgb(B.accent);
+  const BASE = B.serif ? 11 : 10;
+  let y = TOP; let coverPages = 0;
+  const fmt = l => `[${l}]`;
+  const ensure = h => { if(y+h > BOT){ doc.addPage(); y=TOP; } };
+  const imgFmt = l => /jpe?g/i.test(l.type||l.src.slice(0,30)) ? 'JPEG' : 'PNG';
+  function write(str, o={}){
+    const size=o.size||BASE, lh=size*(o.lh||1.42), x0=(o.x ?? M)+(o.indent||0), width=(o.width||CW)-(o.indent||0);
+    doc.setFont(o.font||FONT, o.style||'normal'); doc.setFontSize(size); doc.setTextColor(...(o.color||INK));
+    const lines=[]; pdfClean(str).split('\n').forEach(part => { const w = doc.splitTextToSize(part, width); (w.length?w:['']).forEach(x=>lines.push(x)); });
+    lines.forEach((ln,i) => { ensure(lh); if(i===0 && o.bullet){ doc.setFillColor(...INK); if(o.bullet===1) doc.circle(x0-8, y+size*0.6, 1.6, 'F'); else { doc.setDrawColor(...INK); doc.setLineWidth(.6); doc.circle(x0-8, y+size*0.6, 1.6, 'S'); } }
+      const x = o.align==='center' ? (o.x ?? M)+(o.width||CW)/2 : o.align==='right' ? (o.x ?? M)+(o.width||CW) : x0; doc.text(ln, x, y+size*0.92, {align:o.align||'left'}); y+=lh; });
+    y += (o.gap ?? 6);
+  }
+  function segLine(sg){ return {text: plain(sg, fmt), bold: allBold(sg)}; }
+  function writeBlocks(bl, indent=0){
+    bl.forEach(b=>{
+      if(b.t==='p'){ b.lines.forEach((ln,i)=>{ const s=segLine(ln); write(s.text, {indent, style:s.bold?'bold':'normal', gap: i===b.lines.length-1 ? 7 : 0}); }); }
+      else if(b.t==='ul'){ b.items.forEach((it,i)=>{ const s=segLine(it.segs); write(s.text, {indent: indent+16+it.lvl*16, bullet: it.lvl%2===0?1:2, style:s.bold?'bold':'normal', gap: i===b.items.length-1 ? 7 : 2}); }); }
+      else { table(b.rows, indent); }
+    });
+  }
+  function table(rows, indent){
+    const cols = rows[0].length; const tw = CW-indent; const first = cols>1 ? tw*0.4 : tw; const rest = cols>1 ? (tw-first)/(cols-1) : 0;
+    const widths = Array.from({length:cols}, (_,i)=> i===0 ? first : rest); const size=BASE-1, lh=size*1.3;
+    rows.forEach((r,ri)=>{
+      doc.setFontSize(size);
+      const cells = r.map((sg,i)=>{ doc.setFont(FONT, ri===0?'bold':'normal'); return doc.splitTextToSize(pdfClean(plain(sg,fmt)), widths[i]-10); });
+      const h = Math.max(...cells.map(x=>x.length))*lh + 8; ensure(h);
+      let x = M+indent;
+      cells.forEach((lines,i)=>{
+        if(ri===0){ doc.setFillColor(...ACC); doc.rect(x, y, widths[i], h, 'F'); }
+        doc.setDrawColor(210,210,210); doc.setLineWidth(.5); doc.rect(x, y, widths[i], h, 'S');
+        doc.setFont(FONT, ri===0?'bold':'normal'); doc.setTextColor(...INK);
+        lines.forEach((ln,j)=>doc.text(ln, x+5, y+5+size*0.92+j*lh));
+        x += widths[i];
+      });
+      y += h;
+    });
+    y += 8;
+  }
+  function partHeader(sg){
+    ensure(BASE*1.42*4);
+    y += 8; doc.setFillColor(...ACC); doc.rect(M, y, 26, 3, 'F'); y += 9;
+    write(plain(sg,fmt).toUpperCase(), {size:BASE+3, style:'bold', color:BRAND, font:SANS, gap:8});
+  }
+  function lines(arr, o={}){ arr.forEach(sg=>{ const s=segLine(sg); write(s.text, {...o, style:s.bold?'bold':(o.style||'normal'), gap:0}); }); }
+  const logoBox = (logo, maxH, maxW) => { let h=maxH, w=logo.w/logo.h*h; if(w>maxW){ w=maxW; h=w*logo.h/logo.w; } return {w,h}; };
+  // Cover page
+  if(!isData(m.company.logo)) m.company.logo = null;
+  if(m.cover){
+    const cv = m.cover, co = m.company; coverPages = 1;
+    y = 96;
+    if(co.logo){ const b=logoBox(co.logo, 92, 220); doc.addImage(co.logo.src, imgFmt(co.logo), W/2-b.w/2, y, b.w, b.h); y += b.h + 36; }
+    else { write(co.name||'[Your company name]', {size:22, style:'bold', align:'center', gap:30}); }
+    doc.setFillColor(...ACC); doc.rect(W/2-24, y, 48, 4, 'F'); y += 26;
+    write(plain(cv.event,fmt), {size:28, style:'bold', align:'center', lh:1.2, gap:4, font:SANS});
+    write(plain(cv.year,fmt), {size:18, align:'center', color:MUTED, gap:12, font:SANS});
+    write(cv.subtitle, {size:11, style:'bold', align:'center', color:BRAND, gap:24, font:SANS});
+    if(cv.image){ const b=logoBox(cv.image, 200, CW); doc.addImage(cv.image.src, imgFmt(cv.image), W/2-b.w/2, y, b.w, b.h); y += b.h + 30; } else y += 40;
+    const colW = CW/2 - 12; const y0 = y;
+    [[ 'PREPARED FOR', cv.forLines ], [ 'PREPARED BY', cv.byLines ]].forEach(([lab, arr], i)=>{
+      y = y0; const x = M + i*(CW/2 + 12);
+      write(lab, {x, width:colW, size:8.5, style:'bold', color:BRAND, align:'center', font:SANS, gap:4});
+      arr.forEach(sg=>write(plain(sg,fmt), {x, width:colW, size:10.5, align:'center', font:SANS, gap:0}));
+    });
+    y += 18; write(cv.date, {size:9.5, align:'center', color:MUTED, font:SANS});
+    doc.setFillColor(28,28,30); doc.rect(0, H-58, W, 58, 'F'); doc.setFillColor(...ACC); doc.rect(0, H-58, W, 3, 'F');
+    doc.setFont(SANS,'bold'); doc.setFontSize(10); doc.setTextColor(255,255,255); doc.text(pdfClean(co.name||m.brandName||''), M, H-26);
+    doc.setFont(SANS,'normal'); doc.setFontSize(8.5); doc.setTextColor(210,210,210); doc.text(pdfClean(co.addrLines.join('  ·  ')), W-M, H-26, {align:'right'});
+    doc.addPage(); y = TOP;
+  }
+  // Letterhead
+  function letterhead(){
+    const co = m.company; const y0=y; let leftH=0;
+    if(co.logo){ const b=logoBox(co.logo, 46, 190); doc.addImage(co.logo.src, imgFmt(co.logo), M, y, b.w, b.h); leftH=b.h; }
+    else { doc.setFont(FONT,'bold'); doc.setFontSize(16); doc.setTextColor(...INK); doc.text(pdfClean(co.name||'[Your company name]'), M, y+16); leftH=20; }
+    const rl = []; if(co.logo && co.name) rl.push({t:co.name, b:true}); co.addrLines.forEach(t=>rl.push({t})); if(co.email) rl.push({t:co.email});
+    let ry=y; rl.forEach(r=>{ doc.setFont(SANS, r.b?'bold':'normal'); doc.setFontSize(r.b?9.5:8.5); doc.setTextColor(...(r.b?INK:MUTED)); doc.text(pdfClean(r.t), W-M, ry+9, {align:'right'}); ry+=12; });
+    y = y0 + Math.max(leftH, ry-y0) + 12;
+    doc.setDrawColor(...INK); doc.setLineWidth(1.1); doc.line(M, y, W-M, y); doc.setFillColor(...ACC); doc.rect(M, y-1.5, 40, 3, 'F'); y += 26;
+  }
+  // Cover letter
+  if(m.letter){
+    const lt = m.letter; letterhead();
+    const y0 = y; lines(lt.to, {x:M, width:CW/2-12}); const yA=y; y=y0; lines(lt.from, {x:M+CW/2+12, width:CW/2-12}); y = Math.max(y, yA) + 18;
+    write(lt.date, {gap:10}); const s=plain(lt.subject,fmt).replace(/\*\*/g,''); write(s, {style:'bold', gap:12});
+    writeBlocks(lt.body); y += 8; lines(lt.signoff);
+    doc.addPage(); y = TOP;
+  }
+  // Agreement
+  letterhead();
+  if(m.clientLogo){ const b=logoBox(m.clientLogo, 38, 170); doc.addImage(m.clientLogo.src, imgFmt(m.clientLogo), W/2-b.w/2, y, b.w, b.h); y+=b.h+6; write('PREPARED FOR '+(m.clientName||'').toUpperCase(), {size:8, align:'center', color:MUTED, gap:12, font:SANS}); }
+  write(m.title, {size:15, style:'bold', align:'center', gap:2, font: B.serif?FONT:SANS});
+  write(plain(m.meta, fmt), {size:9, align:'center', color:MUTED, gap:18, font:SANS});
+  writeBlocks(m.preamble);
+  m.sections.forEach(s=>{
+    if(s.t==='part'){ partHeader(s.title); return; }
+    ensure(BASE*1.42*3);
+    write(`${s.n!=null ? s.n+'.   ' : ''}${plain(s.title,fmt)}`, {style:'bold', gap:3});
+    writeBlocks(s.blocks, s.n!=null ? 20 : 0);
+    y += 3;
+  });
+  ensure(BASE*1.42*(m.closingTitle?6:2) + 190);
+  if(m.closingTitle) partHeader(m.closingTitle);
+  writeBlocks(m.closing);
+  // Signatures (two per row)
+  y += 10;
+  const colW = CW/2 - 16;
+  for(let r=0; r<m.sig.length; r+=2){
+    ensure(170); const sy = y; let maxY = y;
+    m.sig.slice(r, r+2).forEach((p,i)=>{
+      const x = M + i*(CW/2 + 16); y = sy;
+      doc.setFont(FONT,'bold'); doc.setFontSize(10.5); doc.setTextColor(...INK);
+      const pl = doc.splitTextToSize(pdfClean(plain(p.party,fmt).toUpperCase()), colW); pl.forEach((ln,j)=>doc.text(ln, x, y+11+j*13));
+      y += Math.max(2,pl.length)*13 + 34;
+      doc.setDrawColor(...INK); doc.setLineWidth(.7); doc.line(x, y, x+colW, y);
+      doc.setFont(SANS,'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTED); doc.text('Signature', x, y+10);
+      doc.setFont(FONT,'normal'); doc.setFontSize(10.5); doc.setTextColor(...INK);
+      doc.text(pdfClean('Name: '+plain(p.name,fmt)), x, y+28);
+      doc.text(pdfClean('Title: '+plain(p.title,fmt)), x, y+44);
+      doc.text('Date: ______________________', x, y+60);
+      maxY = Math.max(maxY, y+76);
+    });
+    y = maxY + 18;
+  }
+  // Footer
+  const n = doc.getNumberOfPages();
+  const foot = [m.brandName || m.company.name, (c.docTitle||'').trim(), m.number ? 'No. '+m.number : ''].filter(Boolean).join('  •  ');
+  for(let i=1+coverPages;i<=n;i++){ doc.setPage(i); doc.setFont(SANS,'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text(pdfClean(foot), M, H-40); doc.setFillColor(...ACC); doc.rect(W-M-20, H-52, 20, 18, 'F'); doc.setTextColor(...INK); doc.setFont(SANS,'bold'); doc.text(String(i), W-M-10, H-40, {align:'center'}); }
+  return doc.output('arraybuffer');
+}
+
+/* ---------- Word (.docx) — built directly as Office Open XML ---------- */
+const CRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c = CRC[(c^b[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zip(files){
+  const enc=new TextEncoder(); const parts=[], central=[]; let off=0;
+  for(const f of files){
+    const name=enc.encode(f.name), data = typeof f.data==='string' ? enc.encode(f.data) : f.data, crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,0,true); h.setUint16(12,0x21,true);
+    h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,name.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const cd=new DataView(new ArrayBuffer(46));
+    cd.setUint32(0,0x02014b50,true); cd.setUint16(4,20,true); cd.setUint16(6,20,true); cd.setUint16(8,0x0800,true); cd.setUint16(10,0,true); cd.setUint16(12,0,true); cd.setUint16(14,0x21,true);
+    cd.setUint32(16,crc,true); cd.setUint32(20,data.length,true); cd.setUint32(24,data.length,true); cd.setUint16(28,name.length,true);
+    cd.setUint16(30,0,true); cd.setUint16(32,0,true); cd.setUint16(34,0,true); cd.setUint16(36,0,true); cd.setUint32(38,0,true); cd.setUint32(42,off,true);
+    central.push(new Uint8Array(cd.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((a,b)=>a+b.length,0);
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(4,0,true); e.setUint16(6,0,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cdSize,true); e.setUint32(16,off,true); e.setUint16(20,0,true);
+  const all=[...parts, ...central, new Uint8Array(e.buffer)]; const out=new Uint8Array(all.reduce((a,b)=>a+b.length,0)); let p=0; for(const a of all){ out.set(a,p); p+=a.length; } return out;
+}
+const xe = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+function dataUriBytes(src){ const b64=src.split(',')[1]||''; const bin=atob(b64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function buildDocx(c){
+  const m = buildModel(c); const B = m.brand; if(!isData(m.company.logo)) m.company.logo = null;
+  const media=[]; let picId=1;
+  const W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main', R_NS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const BODY = B.serif ? 'Times New Roman' : 'Calibri', SANS = B.serif ? 'Arial' : 'Calibri';
+  const BRAND = B.color.slice(1), ACC = B.accent.slice(1), GREY='676B73';
+  function run(text, o={}){
+    const rp = `${o.font?`<w:rFonts w:ascii="${o.font}" w:hAnsi="${o.font}" w:cs="${o.font}"/>`:''}${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.caps?'<w:caps/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}${o.sp?`<w:spacing w:val="${o.sp}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}${o.hl?'<w:highlight w:val="yellow"/>':''}`;
+    return String(text).split('\n').map((t,i)=>`<w:r>${rp?`<w:rPr>${rp}</w:rPr>`:''}${i?'<w:br/>':''}<w:t xml:space="preserve">${xe(t)}</w:t></w:r>`).join('');
+  }
+  const runs = (sg, o={}) => sg.map(x => { const oo = x.b ? {...o, b:true} : o; return x.t==='s' ? run(x.v,oo) : x.missing ? run(`[${x.label}]`, {...oo, hl:true}) : run(x.v,oo); }).join('');
+  const BR = '<w:r><w:br/></w:r>';
+  function para(inner, o={}){
+    const pp = `${o.keep?'<w:keepNext/>':''}${o.pageBreak?'<w:pageBreakBefore/>':''}${o.border?`<w:pBdr><w:bottom w:val="single" w:sz="${o.border.sz||10}" w:space="${o.border.space||8}" w:color="${o.border.color||'1C1C1E'}"/></w:pBdr>`:''}${o.shade?`<w:shd w:val="clear" w:color="auto" w:fill="${o.shade}"/>`:''}<w:spacing w:before="${o.before||0}" w:after="${o.after ?? 140}"/>${o.ind!=null||o.hang?`<w:ind w:left="${o.ind||0}"${o.hang?` w:hanging="${o.hang}"`:''}/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}`;
+    return `<w:p><w:pPr>${pp}</w:pPr>${inner}</w:p>`;
+  }
+  function image(logo, maxH, maxW){
+    const bytes = dataUriBytes(logo.src); const jpg = /jpe?g/i.test(logo.type||logo.src.slice(0,30));
+    const n = media.length+1; const rid='rIdImg'+n; const file=`image${n}.${jpg?'jpeg':'png'}`; media.push({rid, file, bytes});
+    let h=maxH, w=logo.w/logo.h*h; if(w>maxW){ w=maxW; h=w*logo.h/logo.w; }
+    const cx=Math.round(w*12700), cy=Math.round(h*12700); const id=picId++;
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Picture ${id}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${file}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  const noBorders = '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+  const cell = (w, inner, shade) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${shade?`<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>`:''}</w:tcPr>${inner || para('',{after:0})}</w:tc>`;
+  const table2 = (a,b,wa=4680,wb=4680) => `<w:tbl><w:tblPr><w:tblW w:w="${wa+wb}" w:type="dxa"/>${noBorders}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${wa}"/><w:gridCol w:w="${wb}"/></w:tblGrid><w:tr>${cell(wa,a)}${cell(wb,b)}</w:tr></w:tbl>`;
+  function dataTable(rows, indent=0){
+    const cols = rows[0].length, total = 9360-indent; const first = cols>1 ? Math.round(total*0.4) : total; const rest = cols>1 ? Math.floor((total-first)/(cols-1)) : 0;
+    const ws = Array.from({length:cols}, (_,i)=> i===0 ? first : rest);
+    const bd = '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="D0D0D0"/><w:left w:val="single" w:sz="4" w:color="D0D0D0"/><w:bottom w:val="single" w:sz="4" w:color="D0D0D0"/><w:right w:val="single" w:sz="4" w:color="D0D0D0"/><w:insideH w:val="single" w:sz="4" w:color="D0D0D0"/><w:insideV w:val="single" w:sz="4" w:color="D0D0D0"/></w:tblBorders>';
+    return `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/>${indent?`<w:tblInd w:w="${indent}" w:type="dxa"/>`:''}${bd}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r,ri)=>`<w:tr>${ri===0?'<w:trPr><w:tblHeader/></w:trPr>':''}${r.map((sg,i)=>cell(ws[i], para(runs(sg, {b:ri===0, sz:20}), {after:0}), ri===0?ACC:null)).join('')}</w:tr>`).join('')}</w:tbl>` + para('',{after:60});
+  }
+  function blocksX(bl, ind=0){
+    return bl.map(b=>{
+      if(b.t==='p') return para(b.lines.map(l=>runs(l)).join(BR), {ind: ind||null});
+      if(b.t==='ul') return b.items.map((it,i)=>para(run(it.lvl%2===0?'•':'◦') + '<w:r><w:tab/></w:r>' + runs(it.segs), {ind: ind+360+it.lvl*360, hang:260, after: i===b.items.length-1 ? 140 : 40})).join('');
+      return dataTable(b.rows, ind);
+    }).join('');
+  }
+  const partX = sg => para(runs(sg, {b:true, caps:true, color:BRAND, sz:24, font:SANS, sp:10}), {keep:true, before:360, after:160, border:{sz:12, space:4, color:ACC}});
+  const linesX = (arr, o={}) => arr.map(sg=>para(runs(sg, o.r||{}), {after:0, jc:o.jc})).join('');
+  const X=[]; const co=m.company;
+  // Cover
+  if(m.cover){
+    const cv = m.cover;
+    X.push(para('', {after:600}));
+    X.push(co.logo ? para(image(co.logo, 92, 220), {jc:'center', after:480}) : para(run(co.name||'[Your company name]', {b:true, sz:44}), {jc:'center', after:480}));
+    X.push(para(run(' ', {sz:8}), {jc:'center', after:240, border:{sz:24, space:1, color:ACC}, ind:4200}).replace('<w:ind w:left="4200"/>','<w:ind w:left="4200" w:right="4200"/>'));
+    X.push(para(runs(cv.event, {b:true, sz:56, font:SANS}), {jc:'center', after:60}));
+    X.push(para(runs(cv.year, {sz:36, color:GREY, font:SANS}), {jc:'center', after:200}));
+    X.push(para(run(cv.subtitle, {b:true, sz:22, color:BRAND, font:SANS, sp:30}), {jc:'center', after:480}));
+    if(cv.image) X.push(para(image(cv.image, 200, 468), {jc:'center', after:480}));
+    else X.push(para('', {after:600}));
+    const col = (lab, arr) => para(run(lab, {b:true, sz:17, color:BRAND, font:SANS, sp:20}), {jc:'center', after:60}) + linesX(arr, {jc:'center', r:{sz:21, font:SANS}});
+    X.push(table2(col('PREPARED FOR', cv.forLines), col('PREPARED BY', cv.byLines)));
+    X.push(para(run(cv.date, {sz:19, color:GREY, font:SANS}), {jc:'center', before:360, after:600}));
+    X.push(`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/>${noBorders}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="9360"/></w:tblGrid><w:tr>${cell(9360, para(run(co.name||m.brandName||'', {b:true, color:'FFFFFF', sz:20, font:SANS}) + run('   ' + co.addrLines.join('  ·  '), {color:'D2D2D2', sz:17, font:SANS}), {before:160, after:160, ind:200}), '1C1C1E')}</w:tr></w:tbl>`);
+  }
+  // Letterhead (start of a new page after the cover)
+  function letterhead(pageBreak){
+    const leftCell = co.logo ? para(image(co.logo, 46, 190), {after:0}) : para(co.name ? run(co.name,{b:true,sz:32}) : run('[Your company name]',{b:true,sz:32,hl:true}), {after:0});
+    const rl=[]; if(co.logo && co.name) rl.push(run(co.name,{b:true,sz:19,font:SANS}));
+    co.addrLines.forEach(t=>rl.push(run(t,{sz:17,color:GREY,font:SANS}))); if(co.email) rl.push(run(co.email,{sz:17,color:GREY,font:SANS}));
+    const rightCell = rl.length ? rl.map(r=>para(r,{after:0,jc:'right'})).join('') : para('',{after:0});
+    return (pageBreak ? para('', {pageBreak:true, after:0}) : '') + table2(leftCell, rightCell, 4200, 5160) + para('', {border:{sz:10, space:8, color:'1C1C1E'}, after:360});
+  }
+  let started = !!m.cover;
+  if(m.letter){
+    const lt = m.letter; X.push(letterhead(started)); started = true;
+    X.push(table2(linesX(lt.to), linesX(lt.from)));
+    X.push(para(run(lt.date), {before:360}));
+    X.push(para(runs(lt.subject), {after:240}));
+    X.push(blocksX(lt.body));
+    X.push(para('', {after:120})); X.push(linesX(lt.signoff));
+  }
+  X.push(letterhead(started));
+  if(m.clientLogo){ X.push(para(image(m.clientLogo, 38, 170), {jc:'center', after:60})); X.push(para(run('PREPARED FOR '+(m.clientName||'').toUpperCase(), {sz:15,color:GREY,font:SANS,sp:20}), {jc:'center', after:240})); }
+  X.push(para(run(m.title,{b:true,sz:30,sp:30,font:B.serif?null:SANS}), {jc:'center', after:60}));
+  X.push(para(runs(m.meta,{sz:18,color:GREY,font:SANS}), {jc:'center', after:360}));
+  X.push(blocksX(m.preamble));
+  m.sections.forEach(s=>{
+    if(s.t==='part'){ X.push(partX(s.title)); return; }
+    X.push(para((s.n!=null ? run(`${s.n}. `,{b:true}) : '') + runs(s.title,{b:true}), {keep:true, before:120, after:80}));
+    X.push(blocksX(s.blocks, s.n!=null ? 360 : 0));
+  });
+  if(m.closingTitle) X.push(partX(m.closingTitle));
+  m.closing.forEach((b,i)=>X.push(blocksX([b]).replace(/<w:pPr>/g, '<w:pPr><w:keepNext/>')));
+  X.push(para('', {after:240, keep:true}));
+  const sigCell = p => [
+    para(runs(p.party,{b:true}).replace(/<w:t xml:space="preserve">([^<]*)<\/w:t>/g,(a,t)=>`<w:t xml:space="preserve">${t.toUpperCase().replace(/&(AMP|LT|GT|QUOT);/g, m=>m.toLowerCase())}</w:t>`), {after:600, keep:true}),
+    para(run('_________________________________'), {after:0, keep:true}),
+    para(run('Signature',{sz:15,color:GREY,font:SANS}), {after:160, keep:true}),
+    para(run('Name: ')+runs(p.name), {after:80, keep:true}),
+    para(run('Title: ')+runs(p.title), {after:80, keep:true}),
+    para(run('Date: ____________________'), {after:240}),
+  ].join('');
+  for(let r=0; r<m.sig.length; r+=2) X.push(table2(sigCell(m.sig[r]), m.sig[r+1] ? sigCell(m.sig[r+1]) : ''));
+  X.push(`<w:sectPr>${m.cover?'<w:footerReference w:type="first" r:id="rIdFooterFirst"/>':''}<w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="600" w:gutter="0"/>${m.cover?'<w:titlePg/>':''}</w:sectPr>`);
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W_NS}" xmlns:r="${R_NS}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${X.join('')}</w:body></w:document>`;
+  const fr = (t, o={})=>`<w:r><w:rPr><w:rFonts w:ascii="${SANS}" w:hAnsi="${SANS}"/>${o.b?'<w:b/>':''}<w:color w:val="${o.color||GREY}"/><w:sz w:val="16"/>${o.shd?`<w:shd w:val="clear" w:color="auto" w:fill="${ACC}"/>`:''}</w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+  const foot = [m.brandName || co.name, (c.docTitle||'').trim(), m.number ? 'No. '+m.number : ''].filter(Boolean).join('  •  ');
+  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="${W_NS}" xmlns:r="${R_NS}"><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs><w:spacing w:after="0"/></w:pPr>${fr(foot)}<w:r><w:tab/></w:r>${fr(' ', {shd:true})}<w:fldSimple w:instr=" PAGE ">${fr('1', {b:true, color:'1C1C1E', shd:true})}</w:fldSimple>${fr(' ', {shd:true})}</w:p></w:ftr>`;
+  const footerFirst = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="${W_NS}" xmlns:r="${R_NS}"><w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p></w:ftr>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${W_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${BODY}" w:hAnsi="${BODY}" w:cs="${BODY}" w:eastAsia="${BODY}"/><w:color w:val="1C1C1E"/><w:sz w:val="${B.serif?22:21}"/><w:szCs w:val="${B.serif?22:21}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdFooterFirst" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer2.xml"/>${media.map(x=>`<Relationship Id="${x.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${x.file}"/>`).join('')}</Relationships>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
+  const root = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
+  const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(m.title)}</dc:title><dc:creator>${xe(co.name||'Contract Builder')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0,19)}Z</dcterms:created></cp:coreProperties>`;
+  return zip([
+    {name:'[Content_Types].xml', data:ct}, {name:'_rels/.rels', data:root}, {name:'docProps/core.xml', data:core},
+    {name:'word/document.xml', data:docXml}, {name:'word/styles.xml', data:styles}, {name:'word/footer1.xml', data:footer}, {name:'word/footer2.xml', data:footerFirst},
+    {name:'word/_rels/document.xml.rels', data:rels}, ...media.map(x=>({name:'word/media/'+x.file, data:x.bytes})),
+  ]);
+}
+
+/* ---------- Saving files ---------- */
+async function saveFile(filename, data){
+  if(S.dl){
+    try{ const r = await S.dl.save({filename, data}); if(r && r.status==='saved') toast('Saved '+filename); }
+    catch(e){ const code=e&&e.code; if(code==='declined') return; if(code==='rate_limited') toast('A download prompt is already open.'); else toast("Couldn't save the file here. Open this page on claude.ai and try again."); }
+    return;
+  }
+  try{ const url=URL.createObjectURL(new Blob([data])); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 5000); toast('Download started. If nothing appears, open this page on claude.ai.'); }
+  catch(e){ toast("Downloads aren't available in this view."); }
+}
+function cleanName(s){ return String(s||'').replace(/&/g,' and ').replace(/[^A-Za-z0-9 .,_-]+/g,' ').replace(/\s+/g,' ').trim().replace(/^[.\s]+|[.\s]+$/g,''); }
+function fileBase(c){ const raw=String(c.fields?.client_name||'').trim(); const client=/^\[.*\]$/.test(raw)?'':cleanName(raw); const doc=cleanName(c.docTitle||c.templateName)||'Agreement'; const n=cleanName(c.fields?.contract_number); return ([client, doc, n].filter(Boolean).join(' - ').slice(0,150).trim()) || 'Contract'; }
+
+/* ---------- Images ---------- */
+function readLogo(file, maxW=640, maxH=260, photo=false){
+  return new Promise((res, rej)=>{
+    if(!file || !/^image\//.test(file.type)) return rej(new Error('Choose a PNG, JPG or SVG image.'));
+    const fr = new FileReader();
+    fr.onerror = ()=>rej(new Error("Couldn't read that file."));
+    fr.onload = ()=>{
+      const img = new Image();
+      img.onerror = ()=>rej(new Error("That image couldn't be opened. Try a PNG or JPG."));
+      img.onload = ()=>{
+        let w=img.naturalWidth||img.width||400, h=img.naturalHeight||img.height||160;
+        const k=Math.min(1, maxW/w, maxH/h); w=Math.max(1,Math.round(w*k)); h=Math.max(1,Math.round(h*k));
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0,w,h);
+        let src=cv.toDataURL('image/png'), type='image/png';
+        if(photo || src.length > 160000){ const cv2=document.createElement('canvas'); cv2.width=w; cv2.height=h; const c2=cv2.getContext('2d'); c2.fillStyle='#fff'; c2.fillRect(0,0,w,h); c2.drawImage(img,0,0,w,h); src=cv2.toDataURL('image/jpeg', photo?0.8:0.86); type='image/jpeg'; }
+        res({src, w, h, type});
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+/* ---------- Modal ---------- */
+const icon = p => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+const ICON = {up:icon('m5 12 7-7 7 7M12 19V5'), down:icon('M12 5v14M19 12l-7 7-7-7'), x:icon('M18 6 6 18M6 6l12 12'), back:icon('m12 19-7-7 7-7M19 12H5')};
+function openModal(title, body, foot, wide){
+  if(!$('#modal-root').innerHTML) S.returnFocus = document.activeElement;
+  S.modalDirty = false;
+  $('#modal-root').innerHTML = `<div class="modal-bg" data-act="modal-bg"><div class="modal ${wide?'wide':''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title">${esc(title)}</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${ICON.x}</button></div><div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:''}</div></div>`;
+  $('.app').inert = true; // keyboard and screen readers stay in the dialog
+  const first = $('#modal-root .modal-body input, #modal-root .modal-body textarea, #modal-root .modal-body button') || $('#modal-root .modal-foot button:not(.left)') || $('#modal-root button'); if(first) first.focus();
+}
+function closeModal(){
+  const wasOpen = !!$('#modal-root').innerHTML, back = S.returnFocus;
+  $('#modal-root').innerHTML=''; S.modal=null; S.modalDirty=false; S.returnFocus=null; $('.app').inert = false;
+  if(wasOpen && back && back.isConnected) back.focus({preventScroll:true});
+}
+// Close, but ask first if an editor has unsaved changes
+function tryCloseModal(){
+  if(!(S.modal && S.modalDirty)){ closeModal(); return; }
+  if(!$('#discard-bar')){
+    const foot = $('#modal-root .modal-foot'); if(!foot){ closeModal(); return; }
+    foot.style.display = 'none';
+    foot.insertAdjacentHTML('afterend', `<div class="modal-foot" id="discard-bar" role="alert"><span class="left">You have unsaved changes.</span><button class="btn danger" data-act="modal-discard">Discard changes</button><button class="btn primary" data-act="modal-keep">Keep editing</button></div>`);
+  }
+  $('#discard-bar .primary').focus();
+}
+function confirmBox(title, text, yesLabel, fn, noLabel){
+  const del = /^Delete /.test(yesLabel);
+  S.confirmFn=fn; openModal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn" data-act="modal-close">${esc(noLabel || (del ? yesLabel.replace('Delete','Keep') : 'Cancel'))}</button><button class="btn ${del?'danger-fill':'primary'}" data-act="confirm-yes">${esc(yesLabel)}</button>`);
+}
+function withBlanks(c, label, fn){
+  const m = missingList(c); if(!m.length) return fn();
+  const names = m.slice(0,8).map(x=>x.label).join(', ') + (m.length>8 ? `, and ${m.length-8} more` : '');
+  confirmBox(`${m.length} field${m.length>1?'s are':' is'} still blank`, `The file will show ${m.length>1?'these':'this'} in brackets: ${names}.`, label+' anyway', fn, 'Keep editing');
+}
+function askLeaveSettings(){
+  openModal('Save your changes?', `<p style="margin:0">You changed your company settings but haven't saved them yet.</p>`, `<button class="btn danger left" data-act="leave-discard">Discard changes</button><button class="btn" data-act="modal-close">Keep editing</button><button class="btn primary" data-act="leave-save">Save settings</button>`);
+}
+let pressedOn = null;
+document.addEventListener('pointerdown', e=>{ pressedOn = e.target; }, true);
+['input','change'].forEach(ev=>document.addEventListener(ev, e=>{ if(e.target.closest && e.target.closest('#modal-root')) S.modalDirty = true; }, true));
+window.addEventListener('beforeunload', e=>{ if(S.route==='settings' && S.settingsDirty){ e.preventDefault(); e.returnValue=''; } });
+
+/* ---------- Chrome ---------- */
+function renderChrome(){
+  const s = S.settings; const name=(s.companyName||'').trim();
+  $('#brand').innerHTML = `<img class="logo logo-light" src="ortiz-and-co-logo.svg" alt="Ortiz&amp;Co."><img class="logo logo-dark" src="ortiz-and-co-logo-reversed.svg" alt="Ortiz&amp;Co."><div class="brand-text"><b>Contract Builder</b><span>${esc(name||'Set up your company')}</span></div>`;
+  document.querySelectorAll('[data-nav]').forEach(a=>{ const on = a.dataset.nav===S.route || (S.route==='edit' && a.dataset.nav==='contracts'); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  const map = {connecting:['','Connecting…'], loading:['','Loading library…'], ready:['ok','Shared library synced'], slow:['warn',"Can't reach shared data yet"], none:['bad','Shared library unavailable'], error:['bad','Sync stopped. Reload the page.']};
+  const [cls, txt] = map[S.dbState] || map.connecting;
+  $('#sync').innerHTML = `<span class="dot ${cls}"></span><span>${esc(txt)}</span>`;
+}
+
+/* ---------- Router ---------- */
+function route(){
+  const h = (location.hash||'').slice(1);
+  const prev = S.route, prevId = S.editId;
+  if(prev==='settings' && S.settingsDirty){ if(h==='settings') return; S.leaveTo = h || 'contracts'; location.hash = 'settings'; askLeaveSettings(); return; }
+  if(prev==='edit' && S.dirty) flush();
+  if(h.startsWith('edit-')){ S.route='edit'; S.editId=h.slice(5); if(prevId!==S.editId || prev!=='edit'){ S.draft=null; S.expanded=new Set(); S.tab='details'; S.remoteNote=false; } }
+  else if(h==='library' || h==='settings') { S.route=h; S.editId=null; S.draft=null; }
+  else { S.route='contracts'; S.editId=null; S.draft=null; }
+  if(S.route==='settings'){ S.settingsDirty=false; S.pendingLogo=undefined; }
+  closeModal();
+  render();
+}
+function render(){
+  renderChrome();
+  const v = $('#view');
+  if(S.route==='edit') return renderEditor();
+  if(S.route==='library') v.innerHTML = libraryHTML();
+  else if(S.route==='settings') v.innerHTML = settingsHTML();
+  else v.innerHTML = contractsHTML();
+}
+function statusBanner(){
+  if(S.dbState==='none') return `<div class="banner bad">The shared clause library needs you signed in to claude.ai. Open this page from your Claude account to load templates and save contracts.</div>`;
+  if(S.dbState==='slow') return `<div class="banner warn">The shared library is taking a while to load. Check your connection; this page will update when it arrives.</div>`;
+  if(S.dbState==='error') return `<div class="banner bad">Syncing stopped. Reload the page to reconnect.</div>`;
+  return '';
+}
+
+/* ---------- Contracts list ---------- */
+const OWNER_ONLY = ['example-ortiz','master-av'];
+const ownerOnlyHidden = id => OWNER_ONLY.includes(id) && !S.canEditLib;
+function contractsHTML(){
+  const all = S.contractOrder.map(id=>({id, c:S.contracts[id]})).filter(x=>x.c && !ownerOnlyHidden(x.id));
+  const counts = {all:0, draft:0, sent:0, signed:0}; all.forEach(x=>{ const st=x.c.status||'draft'; counts[st]++; if(st!=='signed') counts.all++; });
+  const q = S.q.trim().toLowerCase();
+  const rows = all.filter(x => (S.filter==='all' ? ((x.c.status||'draft')!=='signed' || !!q) : (x.c.status||'draft')===S.filter) && (!q || [displayTitle(x.c), x.c.fields?.client_name, x.c.fields?.contract_number, x.c.templateName, x.c.fields?.project_name, x.c.fields?.event_name, x.c.fields?.venue].join(' ').toLowerCase().includes(q)));
+  const needsSetup = S.dbState==='ready' && !(S.settings.companyName||'').trim();
+  const loading = S.dbState==='connecting' || S.dbState==='loading';
+  const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k==='signed'?'Signed (archive)':k[0].toUpperCase()+k.slice(1)} ${counts[k]}</button>`).join('');
+  const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${all.length ? 'No contracts match that search.' : 'No contracts yet. Start one from a template.'}</div>` :
+    `<div class="table-wrap"><table class="table"><thead><tr><th>Contract</th><th>Template</th><th>Agreement no.</th><th>Status</th><th>Last edit</th></tr></thead><tbody>${rows.map(({id,c})=>{
+      const by = c.updatedBy && S.names[c.updatedBy] ? ' by '+S.names[c.updatedBy] : '';
+      const kind = String(c.templateId||'').startsWith('tpl-av') ? 'row-av' : (c.templateId==='tpl-event'||c.templateId==='tpl-sow') ? 'row-expo' : '';
+      return `<tr class="${kind}" data-act="open" data-id="${esc(id)}"><td><div class="row-title"><a class="row-link" href="#edit-${esc(id)}">${esc(displayTitle(c))}</a> ${c.example?'<span class="pill example">Example</span>':''}</div><div class="row-sub">${esc(c.fields?.event_name ? [shortDates(c.fields.show_start, c.fields.show_end), c.fields.venue].filter(Boolean).join(' · ') : (c.fields?.project_name||c.fields?.client_contact||''))}</div></td><td>${esc(c.templateName||'Custom')}</td><td class="num">${esc(c.fields?.contract_number||'')}</td><td><span class="pill ${esc(c.status||'draft')}">${esc((c.status||'draft')[0].toUpperCase()+(c.status||'draft').slice(1))}</span></td><td class="num">${esc(relTime(c.updatedAt))}${esc(by)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  return `<div class="page">${statusBanner()}
+    ${needsSetup ? `<div class="banner info"><span>Add your company name, logo and signer once, and every contract fills them in.</span><a class="btn sm" href="#settings">Set up company</a></div>`:''}
+    <div class="page-head"><div><h1>Contracts</h1><p>Pick a template, fill in the client, and download a finished PDF or Word file.</p></div>
+      <button class="btn primary" data-act="new-contract" ${S.db?'':'disabled'}>New contract</button></div>
+    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search by client, event, project or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="seg" role="group" aria-label="Filter by status">${seg}</div></div>
+    ${rows.length ? '<div class="row-key"><span><i class="k-expo"></i>Expo</span><span><i class="k-av"></i>AV</span></div>' : ''}<div class="card">${body}</div></div>`;
+}
+function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }
+function openNewContract(){
+  const tpls = templateList().filter(([id,t])=>!t.hidden);
+  const btns = tpls.map(([id,t])=>`<button type="button" data-act="pick-template" data-id="${esc(id)}"><b>${esc(t.name)}</b><span>${esc(t.description||'')}</span><span>${(t.clauseIds||[]).length} clauses</span></button>`).join('');
+  openModal('New contract', `<p class="hint" style="font-size:13px">Pick <b>Proposal &amp; Agreement</b> for a client proposal or <b>Statement of Work</b> for a scope of services. You can fill in and edit the service sections; the legal terms are set by Ortiz&amp;Co.</p><div class="pick">${btns}</div>`);
+}
+function nextNumber(){
+  const pre = (S.settings.numberPrefix||'AGR').trim() || 'AGR'; const d=new Date();
+  const stem = `${pre}-${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}-`;
+  let n = 1; const taken = new Set(Object.values(S.contracts).map(c=>c.fields?.contract_number));
+  while(taken.has(stem+pad(n))) n++;
+  return stem+pad(n);
+}
+const plusDays = n => { const d=new Date(); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+function libCopy(cid, on){ const l=S.clauses[cid]; const x={id:cid, title:l.title, body:l.body||'', libTitle:l.title, libBody:l.body||'', on:!!on}; if(l.kind) x.kind=l.kind; if(l.editable) x.editable=true; return x; }
+async function createContract(tplId, from){
+  if(!S.db) return;
+  const id = uid('c'); const now = Date.now(); let c;
+  if(from){ c = clone(from); c.title = from.title ? 'Copy of '+from.title : ''; c.status='draft'; delete c.example; c.fields.contract_number = nextNumber(); c.fields.effective_date = isoToday(); c.fields.offer_expires = plusDays(30); }
+  else {
+    const t = S.templates[tplId] || {name:'Custom contract', docTitle:'Agreement', preamble:'This Agreement is made as of {{effective_date}} between {{company_name}} ("Company") and {{client_name}} ("Client").', closing:'IN WITNESS WHEREOF, the Parties have signed this Agreement as of the date above.', clauseIds:[]};
+    const opt = new Set(t.optional||[]);
+    const clauses = (t.clauseIds||[]).filter(cid=>S.clauses[cid]).map(cid=>libCopy(cid, !opt.has(cid)));
+    const fields = {effective_date:isoToday(), contract_number:nextNumber(), offer_expires:plusDays(30)};
+    FIELDS.forEach(f=>{ const d=fieldDefault(f.key); if(d!=null && d!=='' && fields[f.key]==null) fields[f.key]=String(d); });
+    if(S.myName) fields.rep_name = S.myName;
+    if(String(tplId||'').startsWith('tpl-av')) Object.assign(fields, {deposit_initial_pct:'40', deposit_second_pct:'30', deposit_second_days:'5'});
+    c = {title:'', templateId:tplId||null, templateName:t.name, docTitle:t.docTitle||t.name, preamble:t.preamble||'', closing:t.closing||'', closingTitle:t.closingTitle||'', coverLetter:t.coverLetter||'',
+      cover:!!t.cover, letterOn:!!t.letterOn, numbered:t.numbered!==false, repSignature:!!t.repSignature, status:'draft', fields, clientLogo:null, coverImage:null, clauses, showServices:!!t.showServices, services:[]};
+  }
+  Object.assign(c, {createdBy:S.me||null, createdAt:now, updatedBy:S.me||null, updatedAt:now});
+  try{ await S.db.doc('contracts/'+id).set(c); S.contracts[id]=c; closeModal(); location.hash='edit-'+id; }
+  catch(e){ toast(e&&e.code==='quota_exceeded' ? 'The contract store is full. Delete old contracts to make room.' : e&&e.code==='invalid_argument' ? "You don't have permission to create contracts here. Ask the owner for Contributor access." : "Couldn't create the contract. Try again."); }
+}
+
+/* ---------- Editor ---------- */
+function renderEditor(){
+  const v = $('#view');
+  if(!S.draft){
+    const src = ownerOnlyHidden(S.editId) ? null : S.contracts[S.editId];
+    if(!src){ v.innerHTML = `<div class="page">${statusBanner()}<div class="card empty">${S.dbState==='ready' ? 'This contract was deleted or you no longer have access. <a href="#contracts">Back to contracts</a>' : 'Loading contract…'}</div></div>`; return; }
+    S.draft = clone(src); S.draft.fields = S.draft.fields||{}; S.draft.clauses = S.draft.clauses||[]; S.lastSavedAt = src.updatedAt||0; S.saveState='saved'; hydrate(S.draft);
+  }
+  const c = S.draft;
+  S.readOnly = !S.canWrite;
+  v.innerHTML = `<div class="editor">
+    <div class="ed-head">
+      <a class="btn ghost sm" href="#contracts">${ICON.back} Contracts</a>
+      <input class="ed-title" id="ctitle" value="${esc(c.title||'')}" placeholder="${esc(displayTitle({...c, title:''}))}" aria-label="Contract name" ${S.readOnly?'readonly':''}>
+      <div class="seg" role="group" aria-label="Status">${['draft','sent','signed'].map(k=>`<button type="button" data-act="status" data-v="${k}" aria-pressed="${(c.status||'draft')===k}" ${S.readOnly?'disabled':''}>${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+      <div class="ed-actions">
+        <span class="save-state" id="save-state"></span>
+        <button class="btn primary" data-act="pdf">Download PDF</button>
+        <button class="btn" data-act="docx">Download Word</button>
+        <button class="btn" data-act="copy">Copy text</button>
+        <button class="btn ghost" data-act="dup" ${S.readOnly?'disabled':''}>Duplicate</button>
+        <button class="btn ghost danger" data-act="del" ${S.readOnly?'disabled':''}>Delete</button>
+      </div>
+    </div>
+    ${S.remoteNote ? `<div class="banner warn" style="border-radius:0"><span>Someone else just changed this contract.</span><button class="btn sm" data-act="reload-remote">Load their version</button></div>`:''}
+    ${S.readOnly ? `<div class="banner info" style="border-radius:0">You can view and download this contract. Ask the owner for Contributor access to edit it.</div>`:''}
+    <div class="ed-body">
+      <section class="ed-left" aria-label="Contract details">
+        <div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="details" aria-selected="${S.tab==='details'}">Details</button><button role="tab" data-act="tab" data-v="clauses" aria-selected="${S.tab==='clauses'}" id="tab-clauses">Clauses</button><button role="tab" class="tab-preview" data-act="tab" data-v="preview" aria-selected="${S.tab==='preview'}">Preview</button></div>
+        <div class="pane" id="pane"></div>
+      </section>
+      <section class="ed-right" aria-label="Preview">
+        <div class="pv-bar"><label><input type="checkbox" id="hl" ${S.hl?'checked':''}> Highlight filled-in fields</label><span id="pv-count"></span></div>
+        <div class="paper-wrap"><div class="sheets ${S.hl?'hl':''}" id="paper"></div></div>
+      </section>
+    </div></div>`;
+  renderPane(); renderPreview(); setSave(S.saveState);
+}
+function renderPane(){
+  const p = $('#pane'); if(!p) return;
+  p.innerHTML = S.tab==='details' ? detailsHTML(S.draft) : clausesHTML(S.draft);
+  updateTabCount();
+}
+function updateTabCount(){ const t=$('#tab-clauses'); if(t) t.textContent = `Clauses (${activeClauses(S.draft).length} on)`; }
+function renderPreview(){
+  const el=$('#paper'); if(!el) return; const B = brand();
+  el.style.setProperty('--brand', B.color); el.style.setProperty('--brand-2', B.accent); el.style.setProperty('--font-doc', B.serif ? '"Source Serif 4", Georgia, serif' : 'Carlito, Calibri, "Segoe UI", Arial, sans-serif');
+  el.innerHTML = previewHTML(S.draft);
+  const miss = missingList(S.draft).length;
+  const ns = (S.draft.services||[]).filter(id=>S.services[id]).length, nc = activeClauses(S.draft).length;
+  const sum = `${S.draft.showServices ? `${ns} service${ns===1?'':'s'} · ` : ''}${nc} clause${nc===1?'':'s'} · `;
+  $('#pv-count').innerHTML = sum + (miss ? `<span style="color:var(--warn)">${miss} blank${miss>1?'s':''} highlighted in yellow. Click one to fill it in.</span>` : `<span style="color:var(--ok)">Every field is filled in.</span>`);
+}
+function missingHTML(c){
+  const miss = missingList(c);
+  if(!miss.length) return `<div class="missing-box done" id="missing-box"><b>Ready to send.</b> Every field this contract uses is filled in.</div>`;
+  return `<div class="missing-box" id="missing-box"><b>${miss.length} field${miss.length>1?'s':''} still blank</b><div class="links">${miss.map(m=>`<button type="button" class="chip-btn" data-act="goto" data-key="${esc(m.go)}">${esc(m.label)}</button>`).join('')}</div></div>`;
+}
+function fieldHTML(key, label, c, used, def){
+  def = def || {}; const val = c.fields[key] ?? ''; const id='f-'+key;
+  const miss = used.has(key) && !String(val).trim();
+  const ro = S.readOnly ? 'readonly' : '';
+  let input;
+  if(def.type==='textarea') input = `<textarea class="inp" id="${id}" data-field="${esc(key)}" rows="${def.rows || (def.addr?2:3)}" placeholder="${esc(def.ph||'')}" ${ro}>${esc(val)}</textarea>`;
+  else if(def.type==='date') input = `<input class="inp" type="date" id="${id}" data-field="${esc(key)}" value="${esc(val)}" ${ro}>`;
+  else if(def.type==='money') input = `<div class="affix"><span>$</span><input class="inp" id="${id}" data-field="${esc(key)}" inputmode="decimal" placeholder="${esc(def.ph||'')}" value="${esc(val)}" ${ro}></div>`;
+  else if(def.type==='number') input = `<div class="affix"><input class="inp" type="number" min="0" step="any" id="${id}" data-field="${esc(key)}" value="${esc(val)}" ${ro}>${def.suffix?`<span>${esc(def.suffix)}</span>`:''}</div>`;
+  else input = `<input class="inp" id="${id}" data-field="${esc(key)}" placeholder="${esc(def.ph||'')}" value="${esc(val)}" ${ro}>`;
+  const full = def.full || def.type==='textarea';
+  return `<div class="f ${full?'full':''} ${miss?'is-missing':''}" data-wrap="${esc(key)}"><label for="${id}">${esc(label)}</label>${input}</div>`;
+}
+function autoHTML(c){
+  const {used} = editableKeys(c);
+  const rows = Object.keys(COMPUTED).filter(k=>used.has(k) && k!=='services_list').map(k=>{ const r=resolve(k,c); return `<dt>${esc(r.label)}</dt><dd class="${r.v?'':'none'}">${esc(r.v||'Waiting on '+COMPUTED[k].deps.map(d=>FMAP[d]?.label.toLowerCase()).join(' and '))}</dd>`; });
+  const co = Object.keys(COMPANY).filter(k=>used.has(k)).map(k=>{ const r=resolve(k,c); return `<dt>${esc(r.label.replace('Your ',''))}</dt><dd class="${r.v?'':'none'}">${esc(r.v||'Not set')}</dd>`; });
+  return `<div class="auto" id="auto-box"><legend>Filled in automatically</legend><dl>${rows.join('')}${co.join('')}</dl><p class="hint" style="margin-top:8px">Your company details come from <a href="#settings">Company settings</a>.</p></div>`;
+}
+function detailsHTML(c){
+  const {used, known, other} = editableKeys(c);
+  const missKeys = new Set(missingList(c).map(m=>m.go));
+  const groups = GROUPS.map(([g,label])=>{
+    const fs = FIELDS.filter(f=>f.group===g && known.includes(f.key));
+    if(!fs.length) return '';
+    const logo = g==='client' ? `<div class="f full"><label>Client logo <span class="muted">optional</span></label><div class="logo-drop">${c.clientLogo?`<img src="${esc(c.clientLogo.src)}" alt="Client logo">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${S.readOnly?'':`<label class="btn sm file-label">${c.clientLogo?'Replace':'Upload'}<input type="file" accept="image/*" class="sr" id="client-logo-input"></label>${c.clientLogo?'<button class="btn sm ghost" data-act="client-logo-remove">Remove</button>':''}`}</div></div></div>` : '';
+    const cover = g==='event' && c.cover ? `<div class="f full"><label>Cover page artwork <span class="muted">optional, wide images work best</span></label><div class="logo-drop">${c.coverImage?`<img src="${esc(c.coverImage.src)}" alt="Cover artwork" style="max-width:200px">`:'<div class="ph">Image</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${S.readOnly?'':`<label class="btn sm file-label">${c.coverImage?'Replace':'Upload'}<input type="file" accept="image/*" class="sr" id="cover-img-input"></label>${c.coverImage?'<button class="btn sm ghost" data-act="cover-img-remove">Remove</button>':''}`}</div></div></div>` : '';
+    const body = `<div class="fgrid">${fs.map(f=>fieldHTML(f.key, f.label, c, used, f)).join('')}${logo}${cover}</div>`;
+    if(FOLDED.has(g)){
+      const open = S.openGroups.has(g) || fs.some(f=>missKeys.has(f.key));
+      return `<details class="fold" data-group="${g}" ${open?'open':''}><summary><span>${esc(label)}</span><span class="hint">${fs.length} filled from company defaults; change them for this client</span></summary>${body}</details>`;
+    }
+    return `<fieldset><legend>${esc(label)}</legend>${body}</fieldset>`;
+  }).join('<!--g-->');
+  const svcBlock = c.showServices ? servicesHTML(c) : '';
+  const others = other.length ? `<fieldset><legend>Other fields in your clauses</legend><div class="fgrid">${other.map(k=>fieldHTML(k, titleCase(k), c, used, {full:true})).join('')}</div></fieldset>` : '';
+  const parts = groups.split('<!--g-->');
+  return missingHTML(c) + (c.showServices ? parts.slice(0,2).join('') + svcBlock + parts.slice(2).join('') : parts.join('')) + others + autoHTML(c);
+}
+function serviceList(){ return Object.entries(S.services).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }
+function servicesHTML(c){
+  const on = new Set(c.services||[]); const list = serviceList();
+  const miss = !list.some(([id])=>on.has(id));
+  return `<fieldset id="f-services" tabindex="-1"><legend>Services</legend><div class="svc-list ${miss?'is-missing':''}">${list.map(([id,sv])=>{
+    const names = (sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean);
+    return `<label class="svc"><input type="checkbox" data-service="${esc(id)}" id="svc-${esc(id)}" ${on.has(id)?'checked':''} ${S.readOnly?'disabled':''}><span><b>${esc(sv.name)}</b>${names.length?`<span class="hint">Adds: ${esc(names.join(', '))}</span>`:''}</span></label>`; }).join('') || '<p class="hint">No services set up yet. Editors can add them in the Clause library.</p>'}</div></fieldset>`;
+}
+function clauseState(x){
+  const lib = S.clauses[x.id];
+  const custom = !lib;
+  const edited = !custom && (x.body !== x.libBody || x.title !== x.libTitle);
+  const updated = !custom && !edited && lib && (lib.body !== x.libBody || lib.title !== x.libTitle);
+  const updatedEdited = !custom && edited && lib && (lib.body !== x.libBody || lib.title !== x.libTitle);
+  return {lib, custom, edited, updated, updatedEdited};
+}
+function chipsHTML(x){
+  const s = clauseState(x);
+  return `${(x.editable || S.clauses[x.id]?.editable)?'<span class="chip custom">Sales can edit</span>':''}${s.custom?'<span class="chip custom">One-off</span>':''}${s.edited?'<span class="chip edited">Edited here</span>':''}${s.updated||s.updatedEdited?'<span class="chip updated">Library has newer text</span>':''}`;
+}
+function fieldOptions(){
+  const opts = [...FIELDS.map(f=>[f.key,f.label]), ...Object.entries(COMPUTED).map(([k,v])=>[k,v.label+' (auto)']), ...Object.entries(COMPANY).map(([k,v])=>[k,v.label])];
+  return `<option value="">Insert a field…</option>` + opts.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('');
+}
+function clausesHTML(c){
+  const ro = S.readOnly; const lockW = ro || !canReword(); const numbered = c.numbered !== false;
+  let n=0;
+  const cards = c.clauses.map((x,i)=>{
+    const tools = `${ro?'':`<button class="icon-btn" data-act="cl-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>${ICON.up}</button><button class="icon-btn" data-act="cl-down" data-i="${i}" aria-label="Move down" ${i===c.clauses.length-1?'disabled':''}>${ICON.down}</button>`}`;
+    if(x.kind==='part'){
+      const open = S.expanded.has(i);
+      return `<div class="cl-part ${x.on?'':'off'}"><div class="cl-row"><input type="checkbox" id="clon-${i}" data-act-change="cl-toggle" data-i="${i}" ${x.on?'checked':''} ${ro?'disabled':''} aria-label="Include the whole ${esc(x.title)} section" title="Untick to remove this whole section">
+        <label class="cl-name" for="clon-${i}"><span class="cl-t">${esc(x.title||'Section')}</span></label><div class="cl-tools">${tools}${lockW?'':`<button class="icon-btn" data-act="cl-edit" data-i="${i}">${open?'Done':'Rename'}</button>`}</div></div>
+        ${open && !lockW ? `<div class="cl-edit"><div class="f"><label for="clt-${i}">Section heading</label><input class="inp" id="clt-${i}" data-cl-title="${i}" value="${esc(x.title)}"></div></div>` : ''}</div>`;
+    }
+    if(x.on) n++;
+    const lockC = ro || !canRewordClause(x);
+    const open = S.expanded.has(i); const s = clauseState(x);
+    const snip = String(x.body||'').replace(TOKEN_RE, (a,k)=>'['+(resolve(k,c).label)+']').replace(/\*\*/g,'').slice(0,180);
+    const edit = open ? `<div class="cl-edit">
+        <div class="f"><label for="clt-${i}">Heading</label><input class="inp" id="clt-${i}" data-cl-title="${i}" value="${esc(x.title)}" ${lockC?'readonly':''}></div>
+        <div class="f"><label for="clb-${i}">${lockC?'Approved wording':'Wording for this contract'}</label><textarea class="inp tall" id="clb-${i}" data-cl-body="${i}" ${lockC?'readonly':''}>${esc(x.body)}</textarea></div>
+        ${ro?'':lockC?`${s.edited||s.updated?`<div class="row">${s.updated?`<button class="btn sm" data-act="cl-latest" data-i="${i}">Use newer library text</button>`:''}${s.edited?`<button class="btn sm" data-act="cl-reset" data-i="${i}">Reset to library wording</button>`:''}</div>`:''}<p class="hint">Wording is locked. Ask an Editor if this client needs different language.</p>`:`<div class="row"><select class="inp" style="width:auto" data-insert="clb-${i}" aria-label="Insert a field">${fieldOptions()}</select>
+          ${s.edited?`<button class="btn sm" data-act="cl-reset" data-i="${i}">Reset to library wording</button>`:''}
+          ${s.updated?`<button class="btn sm" data-act="cl-latest" data-i="${i}">Use newer library text</button>`:''}
+          ${s.custom?`<button class="btn sm ghost danger" data-act="cl-remove" data-i="${i}">Remove clause</button>`:''}</div>
+        <p class="hint">Changes here apply to this contract only. Start a line with "- " for a bullet, wrap words in ** for bold.</p>`}
+      </div>` : `<p class="cl-snip">${esc(snip)}</p>`;
+    return `<div class="cl ${x.on?'':'off'}">
+      <div class="cl-row"><input type="checkbox" id="clon-${i}" data-act-change="cl-toggle" data-i="${i}" ${x.on?'checked':''} ${ro?'disabled':''} aria-label="Include ${esc(x.title)}">
+        <label class="cl-name" for="clon-${i}">${numbered?`<span class="cl-num">${x.on?n+'.':'–'}</span>`:''}<span class="cl-t">${esc(String(x.title||'Untitled clause').replace(TOKEN_RE,(a,k)=>resolve(k,c).v||'['+resolve(k,c).label+']'))}</span><span class="chips" id="chips-${i}">${chipsHTML(x)}</span></label>
+        <div class="cl-tools">${tools}<button class="icon-btn" data-act="cl-edit" data-i="${i}">${open?'Done':lockC?'View':'Edit'}</button></div>
+      </div>${edit}</div>`;
+  }).join('');
+  const inC = new Set(c.clauses.map(x=>x.id));
+  const avail = Object.entries(S.clauses).filter(([id])=>!inC.has(id)).sort((a,b)=>String(a[1].category).localeCompare(b[1].category) || (a[1].order||0)-(b[1].order||0));
+  const special = (key, label, lock) => {
+    const open = S.expanded.has(key);
+    return `<div class="cl"><div class="cl-row"><span class="cl-name" style="cursor:default"><span class="cl-num">¶</span><span>${label}</span></span><div class="cl-tools"><button class="icon-btn" data-act="cl-edit" data-i="${key}">${open?'Done':lock?'View':'Edit'}</button></div></div>
+      ${open ? `<div class="cl-edit"><textarea class="inp tall" id="sp-${key}" data-special="${key}" aria-label="${label}" ${lock?'readonly':''}>${esc(c[key]||'')}</textarea>${lock?'':`<div class="row"><select class="inp" style="width:auto" data-insert="sp-${key}" aria-label="Insert a field">${fieldOptions()}</select></div>`}</div>` : `<p class="cl-snip">${esc(String(c[key]||'').replace(TOKEN_RE,(a,k)=>'['+resolve(k,c).label+']').replace(/\*\*/g,'').slice(0,160))}</p>`}</div>`;
+  };
+  const flag = (k, label, hint) => `<label class="svc"><input type="checkbox" data-doc-flag="${k}" ${c[k]?'checked':''} ${ro?'disabled':''}><span><b>${label}</b><span class="hint">${hint}</span></span></label>`;
+  return `<div class="f"><label for="doc-title">Document heading</label><input class="inp" id="doc-title" data-doc-title value="${esc(c.docTitle||'')}" ${lockW?'readonly':''}></div>
+    <fieldset><legend>Pages</legend><div class="svc-list">${flag('cover','Cover page','Logo, event name, prepared for / prepared by')}${flag('letterOn','Cover letter','A short letter to your contact before the agreement')}${flag('repSignature','Sales rep signature line','Adds a "Prepared by" signature under the two parties')}</div></fieldset>
+    ${c.letterOn ? special('coverLetter','Cover letter', ro) : ''}
+    ${lockW && !ro ? `<div class="banner info small">Approved clauses only. Tick the ones this client needs. Clauses marked “Sales can edit” can be reworded; legal wording is reserved for Editors.</div>` : ''}
+    <p class="hint">Tick a clause to include it.${numbered?' Numbering updates on its own.':''}${c.showServices?' Ticking a service on the Details tab turns on its clauses.':''} Untick a section heading to take out the whole section; tick it to bring it all back.</p>
+    ${(c.preamble||'').trim() || !lockW ? special('preamble','Opening paragraph', lockW) : ''}${cards}${special('closing', c.closingTitle ? 'Closing: '+esc(c.closingTitle) : 'Closing', lockW)}
+    ${ro?'':`<div class="add-row"><select class="inp" id="add-lib" aria-label="Add a clause from the library"><option value="">Add a clause from the library…</option>${avail.map(([id,l])=>`<option value="${esc(id)}">${esc(l.category||'Other')}: ${esc(l.title)}</option>`).join('')}</select>${lockW?'':'<button class="btn" data-act="cl-add-custom">Write a one-off clause</button>'}</div>`}`;
+}
+function setSave(st){
+  S.saveState = st; const el=$('#save-state'); if(!el) return;
+  const t = {saved:'All changes saved', saving:'Saving…', unsaved:'Unsaved changes', error:"Couldn't save. Check your connection, then make any edit to try again."}[st] || '';
+  el.textContent = t; el.className = 'save-state'+(st==='error'?' error':'');
+}
+function changed(){ S.dirty = true; setSave('unsaved'); clearTimeout(S.saveT); S.saveT = setTimeout(flush, 700); }
+async function flush(){
+  clearTimeout(S.saveT);
+  if(!S.db || !S.draft || !S.editId || S.readOnly) return;
+  if(S.writing){ S.again = true; return; }
+  const id = S.editId; const data = clone(S.draft);
+  data.updatedAt = Date.now(); data.updatedBy = S.me||null;
+  if(JSON.stringify(data).length > 250000){ setSave('error'); toast('This contract is too large to save. Use a smaller client logo.'); return; }
+  S.writing = true; S.dirty = false; setSave('saving');
+  try{ await S.db.doc('contracts/'+id).set(data); S.lastSavedAt = data.updatedAt; S.contracts[id] = data; if(S.editId===id) setSave(S.dirty?'unsaved':'saved'); }
+  catch(e){ S.dirty = true; if(S.editId===id) setSave('error'); if(e && e.code==='invalid_argument'){ S.canWrite=false; toast("You can't edit contracts here. Ask the owner for Contributor access."); } }
+  S.writing = false;
+  if(S.again){ S.again=false; if(S.dirty) flush(); }
+}
+function afterFieldInput(key){
+  const c = S.draft; const {used} = editableKeys(c);
+  const w = document.querySelector(`[data-wrap="${CSS.escape(key)}"]`); if(w) w.classList.toggle('is-missing', used.has(key) && !String(c.fields[key]??'').trim());
+  const mb = $('#missing-box'); if(mb) mb.outerHTML = missingHTML(c);
+  const ab = $('#auto-box'); if(ab) ab.outerHTML = autoHTML(c);
+  const ti = $('#ctitle'); if(ti) ti.placeholder = displayTitle({...c, title:''});
+  if(key==='show_start' && c.fields.show_start && !String(c.fields.event_year||'').trim()){ c.fields.event_year = c.fields.show_start.slice(0,4); const ey=$('#f-event_year'); if(ey) ey.value=c.fields.event_year; }
+  renderPreview(); changed();
+}
+function gotoField(key){
+  if(key==='settings'){ flush(); location.hash='settings'; return; }
+  if(S.tab!=='details'){ S.tab='details'; document.querySelectorAll('.tabs [data-act="tab"]').forEach(b=>b.setAttribute('aria-selected', b.dataset.v==='details')); renderPane(); }
+  const el = document.getElementById(key==='services' ? 'f-services' : 'f-'+key);
+  if(el){ const d = el.closest('details'); if(d){ d.open = true; S.openGroups.add(d.dataset.group); } el.scrollIntoView({block:'center', behavior:'smooth'}); el.focus({preventScroll:true}); }
+}
+
+function toggleService(id, on){
+  const c = S.draft; const sv = S.services[id]; if(!c || !sv) return;
+  c.services = (c.services||[]).filter(x=>x!==id); if(on) c.services.push(id);
+  const changedNames = [];
+  if(on){
+    (sv.clauseIds||[]).forEach(cid=>{ const l=S.clauses[cid]; let x=c.clauses.find(z=>z.id===cid);
+      if(!x && l){ x=libCopy(cid, false); c.clauses.push(x); }
+      if(x && !x.on){ x.on=true; changedNames.push(x.title); } });
+  } else {
+    const keep = new Set(c.services.flatMap(s=>S.services[s]?.clauseIds||[]));
+    (sv.clauseIds||[]).forEach(cid=>{ if(keep.has(cid)) return; const x=c.clauses.find(z=>z.id===cid); if(x && x.on){ x.on=false; changedNames.push(x.title); } });
+  }
+  renderPane(); renderPreview(); changed();
+  const box=document.getElementById('svc-'+id); if(box) box.focus();
+  if(changedNames.length) toast(`${on?'Turned on':'Turned off'}: ${changedNames.join(', ')}`);
+}
+
+/* ---------- Library ---------- */
+function libraryHTML(){
+  const can = S.canEditLib;
+  const tpls = templateList();
+  const usage = {}; tpls.forEach(([tid,t])=>(t.clauseIds||[]).forEach(cid=>(usage[cid]=usage[cid]||[]).push(t.name)));
+  const q = S.libQ.trim().toLowerCase();
+  const list = Object.entries(S.clauses).filter(([id,l])=>!q || (l.title+' '+l.body+' '+(l.category||'')).toLowerCase().includes(q));
+  const cats = {}; list.forEach(([id,l])=>(cats[l.category||'Other']=cats[l.category||'Other']||[]).push([id,l]));
+  const allStarter = k => cats[k].every(x=>x[1].starter);
+  const catOrder = Object.keys(cats).sort((a,b)=>(allStarter(a)-allStarter(b)) || Math.min(...cats[a].map(x=>x[1].order||999)) - Math.min(...cats[b].map(x=>x[1].order||999)));
+  const ltags = l => `${l.kind==='part'?'<span class="tag strong">Section heading</span>':''}${l.editable?'<span class="tag strong">Sales can edit</span>':''}${l.starter?'<span class="tag warn">Starter: review or delete</span>':''}`;
+  const clauseCards = catOrder.map(cat=>`<div class="card cat"><h3>${esc(cat)} · ${cats[cat].length}</h3>${cats[cat].sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,l])=>`<div class="lc"><div class="lc-main"><b>${esc(l.title)}</b>${l.kind==='part'?'':`<p>${esc(String(l.body||'').replace(TOKEN_RE,(a,k)=>'['+(FMAP[k]?.label||COMPUTED[k]?.label||COMPANY[k]?.label||titleCase(k))+']').replace(/\*\*/g,''))}</p>`}<div class="tags">${ltags(l)}${(usage[id]||['Not in a template']).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div></div><button class="btn sm" data-act="clause-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div>`).join('')}</div>`).join('');
+  const svcCards = serviceList().map(([id,sv])=>`<div class="card tpl"><h3>${esc(sv.name)}</h3><p>${esc((sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean).join(', ') || 'No clauses linked')}</p><div class="meta"><span>${(sv.clauseIds||[]).length} clause${(sv.clauseIds||[]).length===1?'':'s'}</span><button class="btn sm" data-act="svc-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
+  const tplCards = tpls.filter(([id,t])=>can || !t.hidden).map(([id,t])=>`<div class="card tpl"><h3>${esc(t.name)}${t.hidden?' <span class="tag warn">Hidden from New contract</span>':''}</h3><p>${esc(t.description||'')}</p><div class="meta"><span>${(t.clauseIds||[]).length} clauses${(t.optional||[]).length?`, ${(t.optional||[]).length} optional`:''}</span><button class="btn sm" data-act="tpl-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
+  const tokens = [...FIELDS.map(f=>[f.key,f.label]), ...Object.entries(COMPUTED).map(([k,v])=>[k,v.label+' (auto)']), ...Object.entries(COMPANY).map(([k,v])=>[k,v.label])].map(([k,l])=>`<button type="button" class="token" data-act="copy-token" data-key="${k}" title="${esc(l)}: click to copy">{{${k}}}</button>`).join('');
+  const empty = S.dbState==='ready' && !list.length && !q;
+  return `<div class="page">${statusBanner()}
+    <div class="page-head"><div><h1>Clause library</h1><p>The master wording every new contract starts from. ${can?'Edits here apply to new contracts; existing contracts show a “Library has newer text” flag.':'Only editors can change master clauses. You can still change wording inside your own contracts.'}</p></div>
+      ${can?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="svc-new">New service</button><button class="btn" data-act="tpl-new">New template</button><button class="btn primary" data-act="clause-new">New clause</button></div>`:''}</div>
+    <div class="banner warn small">Clauses tagged “Starter” are general examples, not legal advice. Have your attorney review any wording before you use it with clients.</div>
+    <div class="lib">
+      <aside class="side"><h2 class="side-h">Templates</h2>${tplCards || '<div class="card empty">No templates yet.</div>'}
+        <h2 class="side-h" style="margin-top:8px">Services</h2><p class="hint" style="margin-top:-6px">Ticking a service on a contract turns on its clauses.</p>${svcCards || '<div class="card empty">No services yet.</div>'}
+        <details class="card"><summary>Merge fields</summary><p class="hint" style="padding:0 14px">Type these in any clause and they fill in from the contract. Click one to copy it. Any new name in double braces becomes a fill-in field automatically.</p><div class="tokens">${tokens}</div></details>
+      </aside>
+      <div style="display:flex;flex-direction:column;gap:12px"><input class="search" id="libq" type="search" placeholder="Search clauses" value="${esc(S.libQ)}" aria-label="Search clauses">${empty?'<div class="card empty">The library is empty. Add your first clause.</div>':clauseCards || '<div class="card empty">No clauses match that search.</div>'}</div>
+    </div></div>`;
+}
+function openClause(id){
+  const can = S.canEditLib; const l = id ? S.clauses[id] : {title:'', body:'', category:''};
+  if(!l) return;
+  S.modal = {kind:'clause', id};
+  const cats = [...new Set(Object.values(S.clauses).map(x=>x.category).filter(Boolean))];
+  const ro = can?'':'readonly';
+  const checks = templateList().map(([tid,t])=>`<label><input type="checkbox" data-tpl-member="${esc(tid)}" ${(t.clauseIds||[]).includes(id)?'checked':''} ${can?'':'disabled'}> ${esc(t.name)}</label>`).join('');
+  openModal(id ? (can?'Edit clause':'Clause') : 'New clause', `
+    <div class="fgrid"><div class="f"><label for="m-title">Heading</label><input class="inp" id="m-title" value="${esc(l.title)}" ${ro}></div>
+    <div class="f"><label for="m-cat">Category</label><input class="inp" id="m-cat" list="cat-list" value="${esc(l.category||'')}" ${ro}><datalist id="cat-list">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div>
+    <div class="f"><label for="m-body">Wording</label><textarea class="inp tall" id="m-body" style="min-height:220px" ${ro}>${esc(l.body)}</textarea></div>
+    ${can?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select class="inp" style="width:auto" data-insert="m-body" aria-label="Insert a field">${fieldOptions()}</select><span class="hint">Leave a blank line between paragraphs.</span></div>`:''}
+    <div class="checks"><label><input type="checkbox" id="m-editable" ${l.editable?'checked':''} ${can?'':'disabled'}> Sales can edit this wording for each client (for non-legal text like RFP answers)</label><label><input type="checkbox" id="m-part" ${l.kind==='part'?'checked':''} ${can?'':'disabled'}> This is a section heading (no wording)</label></div>
+    <div class="f"><label>Included in templates</label><div class="checks">${checks||'<span class="hint">No templates yet.</span>'}</div></div>`,
+    can ? `${id?'<button class="btn ghost danger left" data-act="clause-delete">Delete clause</button>':''}<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="clause-save">Save clause</button>` : `<button class="btn" data-act="modal-close">Close</button>`, true);
+}
+async function libWrite(fn){
+  try{ await fn(); return true; }
+  catch(e){ toast(e&&e.code==='invalid_argument' ? 'Only editors can change the clause library.' : e&&e.code==='quota_exceeded' ? 'The library is full. Delete unused clauses first.' : "Couldn't save. Try again."); return false; }
+}
+async function saveClause(){
+  const id = S.modal.id || uid('cl-');
+  const title = $('#m-title').value.trim(), body = $('#m-body').value.replace(/\s+$/,''), category = $('#m-cat').value.trim() || 'Other';
+  if(!title){ toast('Give the clause a heading.'); $('#m-title').focus(); return; }
+  const prev = S.clauses[id] || {};
+  const order = prev.order ?? (Math.max(0, ...Object.values(S.clauses).map(x=>x.order||0)) + 10);
+  const extra = {}; if($('#m-editable')?.checked) extra.editable = true; if($('#m-part')?.checked) extra.kind = 'part'; if(prev.starter && body===prev.body && title===prev.title) extra.starter = true;
+  const members = [...document.querySelectorAll('[data-tpl-member]')].map(el=>[el.dataset.tplMember, el.checked]);
+  const ok = await libWrite(async ()=>{
+    await S.db.doc('clauses/'+id).set({title, body, category, order, ...extra});
+    for(const [tid, on] of members){
+      const t = S.templates[tid]; if(!t) continue; const ids = t.clauseIds||[]; const has = ids.includes(id);
+      if(on && !has) await S.db.doc('templates/'+tid).update({clauseIds:[...ids, id]});
+      if(!on && has) await S.db.doc('templates/'+tid).update({clauseIds:ids.filter(x=>x!==id), optional:(t.optional||[]).filter(x=>x!==id)});
+    }
+  });
+  if(ok){ closeModal(); toast('Clause saved'); }
+}
+function openTemplate(id){
+  const can = S.canEditLib; const t = id ? S.templates[id] : {name:'', docTitle:'', description:'', preamble:'This Agreement is made as of {{effective_date}} between {{company_name}} ("Company") and {{client_name}} ("Client").', closing:'IN WITNESS WHEREOF, the Parties have signed this Agreement as of the date above.', clauseIds:[], optional:[]};
+  if(!t) return;
+  S.modal = {kind:'tpl', id, ids:[...(t.clauseIds||[])].filter(x=>S.clauses[x]), optional:new Set(t.optional||[])};
+  const ro = can?'':'readonly';
+  openModal(id ? (can?'Edit template':'Template') : 'New template', `
+    <div class="fgrid"><div class="f"><label for="t-name">Template name</label><input class="inp" id="t-name" value="${esc(t.name)}" ${ro}></div>
+    <div class="f"><label for="t-doc">Heading on the document</label><input class="inp" id="t-doc" value="${esc(t.docTitle||'')}" ${ro}></div>
+    <div class="f full"><label for="t-desc">Short description</label><input class="inp" id="t-desc" value="${esc(t.description||'')}" ${ro}></div></div>
+    <div class="f"><label for="t-pre">Opening paragraph</label><textarea class="inp" id="t-pre" rows="4" ${ro}>${esc(t.preamble||'')}</textarea></div>
+    <div class="f"><label>Clauses, in order</label><div class="tlist" id="t-list"></div>
+      ${can?`<select class="inp" id="t-add" aria-label="Add a clause"><option value="">Add a clause…</option></select>`:''}</div>
+    <div class="f"><label for="t-close">Closing line</label><textarea class="inp" id="t-close" rows="2" ${ro}>${esc(t.closing||'')}</textarea></div>
+    <div class="f"><label for="t-ctitle">Closing heading <span class="muted">optional, e.g. PROGRAM AGREEMENT</span></label><input class="inp" id="t-ctitle" value="${esc(t.closingTitle||'')}" ${ro}></div>
+    <div class="f"><label for="t-letter">Cover letter</label><textarea class="inp" id="t-letter" rows="5" ${ro}>${esc(t.coverLetter||'')}</textarea></div>
+    <div class="checks col" style="max-height:none">
+      <label><input type="checkbox" id="t-svc" ${t.showServices?'checked':''} ${can?'':'disabled'}> Show the services checklist</label>
+      <label><input type="checkbox" id="t-cover" ${t.cover?'checked':''} ${can?'':'disabled'}> Start with a cover page</label>
+      <label><input type="checkbox" id="t-letteron" ${t.letterOn?'checked':''} ${can?'':'disabled'}> Include the cover letter</label>
+      <label><input type="checkbox" id="t-num" ${t.numbered!==false?'checked':''} ${can?'':'disabled'}> Number the clauses</label>
+      <label><input type="checkbox" id="t-rep" ${t.repSignature?'checked':''} ${can?'':'disabled'}> Add a sales rep “Prepared by” signature line</label>
+    </div>`,
+    can ? `${id?'<button class="btn ghost danger left" data-act="tpl-delete">Delete template</button>':''}<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="tpl-save">Save template</button>` : `<button class="btn" data-act="modal-close">Close</button>`, true);
+  renderTplList();
+}
+function openService(id){
+  const can = S.canEditLib; const sv = id ? S.services[id] : {name:'', clauseIds:[]}; if(!sv) return;
+  S.modal = {kind:'svc', id};
+  const inS = new Set(sv.clauseIds||[]);
+  const rows = Object.entries(S.clauses).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([cid,l])=>`<label><input type="checkbox" data-svc-clause="${esc(cid)}" ${inS.has(cid)?'checked':''} ${can?'':'disabled'}> ${esc(l.title)} <span class="muted small">${esc(l.category||'')}</span></label>`).join('');
+  openModal(id ? (can?'Edit service':'Service') : 'New service', `
+    <div class="f"><label for="sv-name">Service name</label><input class="inp" id="sv-name" value="${esc(sv.name)}" ${can?'':'readonly'}></div>
+    <div class="f"><label>Clauses this service turns on</label><div class="checks col">${rows}</div></div>`,
+    can ? `${id?'<button class="btn ghost danger left" data-act="svc-delete">Delete service</button>':''}<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="svc-save">Save service</button>` : `<button class="btn" data-act="modal-close">Close</button>`, true);
+}
+async function saveService(){
+  const id = S.modal.id || uid('svc-'); const name = $('#sv-name').value.trim();
+  if(!name){ toast('Give the service a name.'); $('#sv-name').focus(); return; }
+  const prev = S.services[id]||{};
+  const ids = [...document.querySelectorAll('[data-svc-clause]')].filter(x=>x.checked).map(x=>x.dataset.svcClause);
+  const data = {name, clauseIds:ids, order: prev.order ?? (Math.max(0,...Object.values(S.services).map(x=>x.order||0))+1)};
+  if(await libWrite(()=>S.db.doc('services/'+id).set(data))){ closeModal(); toast('Service saved'); }
+}
+function renderTplList(){
+  const M = S.modal; const can=S.canEditLib; const el=$('#t-list'); if(!el) return;
+  el.innerHTML = M.ids.map((cid,i)=>`<div class="trow ${S.clauses[cid]?.kind==='part'?'part':''}"><span class="cl-num">${i+1}.</span><span class="t">${esc(S.clauses[cid]?.title||cid)}</span>
+    <label><input type="checkbox" data-opt="${esc(cid)}" ${M.optional.has(cid)?'checked':''} ${can?'':'disabled'}> Off by default</label>
+    ${can?`<button class="icon-btn" data-act="tr-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>${ICON.up}</button><button class="icon-btn" data-act="tr-down" data-i="${i}" aria-label="Move down" ${i===M.ids.length-1?'disabled':''}>${ICON.down}</button><button class="icon-btn" data-act="tr-remove" data-i="${i}" aria-label="Remove">${ICON.x}</button>`:''}</div>`).join('') || '<p class="hint">No clauses yet. Add some below.</p>';
+  const add = $('#t-add'); if(add){ const inT=new Set(M.ids); add.innerHTML = `<option value="">Add a clause…</option>` + Object.entries(S.clauses).filter(([id])=>!inT.has(id)).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,l])=>`<option value="${esc(id)}">${esc(l.category||'Other')}: ${esc(l.title)}</option>`).join(''); }
+}
+async function saveTemplate(){
+  const M = S.modal; const id = M.id || uid('tpl-');
+  const name = $('#t-name').value.trim(); if(!name){ toast('Give the template a name.'); $('#t-name').focus(); return; }
+  const prev = S.templates[id]||{};
+  const data = {name, docTitle:$('#t-doc').value.trim()||name, description:$('#t-desc').value.trim(), preamble:$('#t-pre').value.trim(), closing:$('#t-close').value.trim(), closingTitle:$('#t-ctitle').value.trim(), coverLetter:$('#t-letter').value.trim(), showServices:!!$('#t-svc')?.checked, cover:!!$('#t-cover')?.checked, letterOn:!!$('#t-letteron')?.checked, numbered:!!$('#t-num')?.checked, repSignature:!!$('#t-rep')?.checked, ...(prev.hidden?{hidden:true}:{}), clauseIds:M.ids, optional:M.ids.filter(x=>M.optional.has(x)), order: prev.order ?? (Math.max(0,...Object.values(S.templates).map(t=>t.order||0))+1)};
+  if(await libWrite(()=>S.db.doc('templates/'+id).set(data))){ closeModal(); toast('Template saved'); }
+}
+
+/* ---------- Settings ---------- */
+function settingsHTML(){
+  const s = S.settings; const can = S.canEditLib; const ro = can?'':'readonly';
+  const f = (id, label, val, o={}) => `<div class="f ${o.full?'full':''}"><label for="${id}">${label}</label>${o.area?`<textarea class="inp" id="${id}" data-set="${o.key}" rows="3" placeholder="${esc(o.ph||'')}" ${ro}>${esc(val||'')}</textarea>`:`<input class="inp" id="${id}" data-set="${o.key}" value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" ${o.type?`type="${o.type}"`:''} ${ro}>`}</div>`;
+  const B = brand(); const logo = s.logo; const defs = s.defaults || {};
+  const color = (key, label, val) => `<div class="f"><label for="s-${key}">${label}</label><div class="affix"><input class="inp" type="color" id="s-${key}-pick" data-color-for="s-${key}" value="${esc(val)}" ${can?'':'disabled'} style="width:46px;padding:2px"><input class="inp" id="s-${key}" data-set="${key}" value="${esc(val)}" ${ro}></div></div>`;
+  const defGroups = [['money','Fees & payment'],['terms','Dates & legal terms'],['rates','Rates & pricing'],['lists','Proposal lists']].map(([g,label])=>{
+    const fs = FIELDS.filter(x=>x.group===g && x.def!=null);
+    return `<details class="fold" ${g==='rates'?'open':''}><summary><span>${label}</span><span class="hint">${fs.length} defaults</span></summary><div class="fgrid">${fs.map(x=>{
+      const v = defs[x.key] ?? x.def; const id='d-'+x.key;
+      const input = x.type==='textarea' ? `<textarea class="inp" id="${id}" data-def="${x.key}" rows="${x.rows||3}" ${ro}>${esc(v)}</textarea>` :
+        x.type==='money' ? `<div class="affix"><span>$</span><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" inputmode="decimal" ${ro}></div>` :
+        `<div class="affix"><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${ro}>${x.suffix?`<span>${esc(x.suffix)}</span>`:''}</div>`;
+      return `<div class="f ${x.full||x.type==='textarea'?'full':''}"><label for="${id}">${esc(x.label)}</label>${input}</div>`; }).join('')}</div></details>`;
+  }).join('');
+  return `<div class="page">${statusBanner()}
+    <div class="page-head"><div><h1>Company settings</h1><p>Entered once, filled into every contract: cover page, letterhead, signature block, and the default rates new contracts start with.</p></div>
+      ${can?`<button class="btn primary" data-act="settings-save">Save settings</button>`:''}</div>
+    ${can?'':'<div class="banner info">Only editors can change company settings.</div>'}
+    <div class="settings">
+      <div class="card"><fieldset><legend>Your company</legend><div class="fgrid">
+        <div class="f full"><label>Logo</label><div class="logo-drop">${logo?`<img src="${esc(logo.src)}" alt="Company logo" id="set-logo-img">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${can?`<label class="btn sm file-label">${logo?'Replace':'Upload logo'}<input type="file" accept="image/*" class="sr" id="company-logo-input"></label>${logo?'<button class="btn sm ghost" data-act="logo-remove">Remove</button>':''}`:''}</div><span class="hint">PNG with a transparent background looks best.</span></div></div>
+        ${f('s-name','Legal company name', s.companyName, {key:'companyName', full:true, ph:'Your Company LLC'})}
+        ${f('s-brand','Brand name (cover, letters, footer)', s.brandName, {key:'brandName', full:true, ph:'Short name clients know you by'})}
+        ${f('s-addr','Address', s.companyAddress, {key:'companyAddress', full:true, area:true, ph:'Street\nCity, State ZIP'})}
+        ${f('s-email','Email for notices', s.companyEmail, {key:'companyEmail', full:true, ph:'contracts@yourcompany.com'})}
+        ${f('s-signer','Who signs for you', s.signerName, {key:'signerName', ph:'Full name'})}
+        ${f('s-title','Their title', s.signerTitle, {key:'signerTitle', ph:'President'})}
+      </div></fieldset>
+      <fieldset style="margin-top:18px"><legend>Brand</legend><div class="fgrid">
+        ${color('brandColor','Heading color', B.color)}${color('accentColor','Accent color', B.accent)}
+        <div class="f full"><label for="s-font">Document typeface</label><select class="inp" id="s-font" data-set="docFont" ${can?'':'disabled'}><option value="sans" ${B.serif?'':'selected'}>Clean sans-serif (Calibri in Word)</option><option value="serif" ${B.serif?'selected':''}>Classic serif (Times in Word)</option></select></div>
+      </div></fieldset></div>
+      <div class="card"><fieldset><legend>Numbering & wording</legend><div class="fgrid">
+        ${f('s-prefix','Agreement number prefix', s.numberPrefix, {key:'numberPrefix', ph:'OC'})}
+        <div class="f"><label>Next number looks like</label><div class="inp" style="background:var(--surface-2);font-variant-numeric:tabular-nums" id="num-preview">${esc(nextNumber())}</div></div>
+      </div>
+      <label class="checks" style="margin-top:12px"><span style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-set-check="lockWording" ${s.lockWording===false?'':'checked'} ${can?'':'disabled'} style="margin-top:3px"> <span><b>Lock approved wording.</b> Sales can pick which clauses go into a contract and fill in the fields, but can't reword legal clauses. Clauses marked “Sales can edit” stay editable.</span></span></label></fieldset>
+      <fieldset style="margin-top:18px"><legend>Default rates & terms for new contracts</legend><p class="hint" style="margin:-4px 0 10px">Update these once a year and every new contract picks them up. Contracts already drafted keep their own numbers.</p>${defGroups}</fieldset>
+      <p class="hint" style="margin-top:14px">Changing company details updates the cover, letterhead and signature block on every contract, including drafts. Download a final copy of any signed contract before changing them.</p></div>
+    </div></div>`;
+}
+async function saveSettings(){
+  const data = {...S.settings};
+  document.querySelectorAll('[data-set]').forEach(el=>{ data[el.dataset.set] = el.value; });
+  document.querySelectorAll('[data-set-check]').forEach(el=>{ data[el.dataset.setCheck] = el.checked; });
+  const defs = {...(S.settings.defaults||{})}; document.querySelectorAll('[data-def]').forEach(el=>{ defs[el.dataset.def] = el.value; }); data.defaults = defs;
+  if(S.pendingLogo !== undefined){ data.logo = S.pendingLogo; }
+  if(await libWrite(()=>S.db.doc('settings/company').set(data))){ S.settingsDirty=false; S.pendingLogo=undefined; S.settings=data; toast('Settings saved'); render(); }
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if(!t) return;
+  const act = t.dataset.act; const i = t.dataset.i;
+  const c = S.draft;
+  switch(act){
+    case 'modal-bg': if(e.target===t && pressedOn===t) tryCloseModal(); return;
+    case 'modal-close': tryCloseModal(); return;
+    case 'modal-discard': closeModal(); return;
+    case 'modal-keep': { const bar=$('#discard-bar'); if(bar){ bar.previousElementSibling.style.display=''; bar.remove(); } const f=$('#modal-root .modal-body input, #modal-root .modal-body textarea'); if(f) f.focus(); return; }
+    case 'leave-discard': S.settingsDirty=false; S.pendingLogo=undefined; closeModal(); location.hash=S.leaveTo; return;
+    case 'leave-save': closeModal(); await saveSettings(); if(!S.settingsDirty) location.hash=S.leaveTo; return;
+    case 'confirm-yes': { const fn=S.confirmFn; closeModal(); if(fn) fn(); return; }
+    case 'filter': S.filter=t.dataset.v; render(); return;
+    case 'open': location.hash = 'edit-'+t.dataset.id; return;
+    case 'new-contract': openNewContract(); return;
+    case 'pick-template': t.disabled=true; createContract(t.dataset.id); return;
+    case 'tab': S.tab=t.dataset.v; document.querySelectorAll('.tabs [data-act="tab"]').forEach(b=>b.setAttribute('aria-selected', b===t)); renderPane(); return;
+    case 'status': if(!c) return; c.status=t.dataset.v; t.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b===t)); changed(); return;
+    case 'goto': gotoField(t.dataset.key); return;
+    case 'pdf': {
+      if(!window.jspdf){ toast("The PDF tool didn't load. Check your connection and reload the page."); return; }
+      await withBlanks(c, 'Download PDF', async ()=>{ try{ const buf = buildPdf(c); await saveFile(fileBase(c)+'.pdf', buf); }catch(err){ console.error(err); toast("Couldn't build the PDF. Try Word instead."); } });
+      return; }
+    case 'docx': { await withBlanks(c, 'Download Word', async ()=>{ try{ const bytes = buildDocx(c); await saveFile(fileBase(c)+'.docx', bytes); }catch(err){ console.error(err); toast("Couldn't build the Word file."); } }); return; }
+    case 'copy': { try{ await navigator.clipboard.writeText(plainText(c)); toast('Contract text copied'); }catch(err){ toast("Your browser blocked copying. Use Download instead."); } return; }
+    case 'dup': await flush(); createContract(null, S.draft); return;
+    case 'del': confirmBox('Delete this contract?', `“${displayTitle(c)}” will be removed for everyone on your team. This can't be undone.`, 'Delete contract', async ()=>{ const id=S.editId; clearTimeout(S.saveT); S.dirty=false; try{ await S.db.doc('contracts/'+id).delete(); delete S.contracts[id]; S.contractOrder=S.contractOrder.filter(x=>x!==id); location.hash='contracts'; toast('Contract deleted'); }catch(err){ toast("Couldn't delete it. You may not have permission."); } }); return;
+    case 'reload-remote': S.draft=null; S.remoteNote=false; S.dirty=false; renderEditor(); return;
+    case 'client-logo-remove': c.clientLogo=null; renderPane(); renderPreview(); changed(); return;
+    case 'cover-img-remove': c.coverImage=null; renderPane(); renderPreview(); changed(); return;
+    case 'cl-up': case 'cl-down': { const a=+i, b=act==='cl-up'?a-1:a+1; if(b<0||b>=c.clauses.length) return; [c.clauses[a],c.clauses[b]]=[c.clauses[b],c.clauses[a]];
+      const ea=S.expanded.has(a), eb=S.expanded.has(b); S.expanded.delete(a); S.expanded.delete(b); if(ea) S.expanded.add(b); if(eb) S.expanded.add(a);
+      renderPane(); renderPreview(); changed(); const nb=document.querySelector(`[data-act="${act}"][data-i="${b}"]`); if(nb && !nb.disabled) nb.focus(); return; }
+    case 'cl-edit': { const k = isNaN(+i) ? i : +i; S.expanded.has(k) ? S.expanded.delete(k) : S.expanded.add(k); renderPane(); return; }
+    case 'cl-reset': { const x=c.clauses[+i]; const lib=S.clauses[x.id]; if(lib){ x.title=lib.title; x.body=lib.body; x.libTitle=lib.title; x.libBody=lib.body; } else { x.title=x.libTitle; x.body=x.libBody; } renderPane(); renderPreview(); changed(); return; }
+    case 'cl-latest': { const x=c.clauses[+i]; const lib=S.clauses[x.id]; if(lib){ x.title=lib.title; x.body=lib.body; x.libTitle=lib.title; x.libBody=lib.body; c.fields=c.fields||{}; String(lib.title+' '+(lib.body||'')).replace(TOKEN_RE,(m,k)=>{ if(c.fields[k]==null){ const d=fieldDefault(k); if(d!=null && d!=='') c.fields[k]=String(d); } return m; }); } renderPane(); renderPreview(); changed(); return; }
+    case 'cl-remove': c.clauses.splice(+i,1); S.expanded=new Set(); renderPane(); renderPreview(); changed(); return;
+    case 'cl-add-custom': { c.clauses.push({id:uid('x-'), title:'New clause', body:'', libTitle:'', libBody:'', on:true}); S.expanded.add(c.clauses.length-1); renderPane(); renderPreview(); changed(); const tb=document.getElementById('clt-'+(c.clauses.length-1)); if(tb){ tb.focus(); tb.select(); } return; }
+    case 'clause-new': openClause(null); return;
+    case 'clause-edit': openClause(t.dataset.id); return;
+    case 'clause-save': t.disabled=true; await saveClause(); t.disabled=false; return;
+    case 'clause-delete': { const id=S.modal.id; confirmBox('Delete this clause?', 'It will be removed from the library and every template. Contracts that already include it keep their copy.', 'Delete clause', async ()=>{ await libWrite(async ()=>{ for(const [tid,tp] of Object.entries(S.templates)){ if((tp.clauseIds||[]).includes(id)) await S.db.doc('templates/'+tid).update({clauseIds:tp.clauseIds.filter(x=>x!==id), optional:(tp.optional||[]).filter(x=>x!==id)}); } for(const [sid,sv] of Object.entries(S.services)){ if((sv.clauseIds||[]).includes(id)) await S.db.doc('services/'+sid).update({clauseIds:sv.clauseIds.filter(x=>x!==id)}); } await S.db.doc('clauses/'+id).delete(); }); toast('Clause deleted'); }); return; }
+    case 'svc-new': openService(null); return;
+    case 'svc-edit': openService(t.dataset.id); return;
+    case 'svc-save': t.disabled=true; await saveService(); t.disabled=false; return;
+    case 'svc-delete': { const id=S.modal.id; confirmBox('Delete this service?', 'It disappears from the services checklist. Contracts already made keep their clauses.', 'Delete service', async ()=>{ if(await libWrite(()=>S.db.doc('services/'+id).delete())) toast('Service deleted'); }); return; }
+    case 'tpl-new': openTemplate(null); return;
+    case 'tpl-edit': openTemplate(t.dataset.id); return;
+    case 'tpl-save': t.disabled=true; await saveTemplate(); t.disabled=false; return;
+    case 'tpl-delete': { const id=S.modal.id; confirmBox('Delete this template?', 'People can no longer start new contracts from it. Existing contracts are not affected.', 'Delete template', async ()=>{ if(await libWrite(()=>S.db.doc('templates/'+id).delete())) toast('Template deleted'); }); return; }
+    case 'tr-up': case 'tr-down': { S.modalDirty=true; const M=S.modal, a=+i, b=act==='tr-up'?a-1:a+1; [M.ids[a],M.ids[b]]=[M.ids[b],M.ids[a]]; renderTplList(); return; }
+    case 'tr-remove': S.modalDirty=true; S.modal.ids.splice(+i,1); renderTplList(); return;
+    case 'copy-token': try{ await navigator.clipboard.writeText('{{'+t.dataset.key+'}}'); toast('Copied {{'+t.dataset.key+'}}'); }catch(err){ toast('Type {{'+t.dataset.key+'}} into any clause.'); } return;
+    case 'settings-save': t.disabled=true; await saveSettings(); t.disabled=false; return;
+    case 'logo-remove': S.pendingLogo=null; S.settingsDirty=true; { const d=t.closest('.logo-drop'); d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Logo'})); t.remove(); } toast('Logo will be removed when you save'); return;
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && $('#modal-root').innerHTML) tryCloseModal();
+  if((e.key==='Enter'||e.key===' ') && e.target.matches('[data-act="open"], .mf.miss')){ e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('input', e => {
+  const el = e.target; const c = S.draft;
+  if(el.id==='q'){ S.q=el.value; const pos=el.selectionStart; render(); const n=$('#q'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} return; }
+  if(el.id==='libq'){ S.libQ=el.value; const pos=el.selectionStart; render(); const n=$('#libq'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} return; }
+  if(el.dataset.setCheck || el.dataset.def){ S.settingsDirty=true; return; }
+  if(el.dataset.colorFor){ const t=document.getElementById(el.dataset.colorFor); if(t) t.value=el.value.toUpperCase(); S.settingsDirty=true; return; }
+  if(el.dataset.set){ S.settingsDirty=true; if(el.dataset.set==='numberPrefix'){ const p=$('#num-preview'); if(p){ const old=S.settings.numberPrefix; S.settings.numberPrefix=el.value; p.textContent=nextNumber(); S.settings.numberPrefix=old; } } return; }
+  if(!c) return;
+  if(el.id==='ctitle'){ c.title=el.value; changed(); return; }
+  if(el.dataset.field){ c.fields[el.dataset.field] = el.value; afterFieldInput(el.dataset.field); return; }
+  if(el.dataset.clBody!=null || el.dataset.clTitle!=null){ const x=c.clauses[+(el.dataset.clBody ?? el.dataset.clTitle)]; if(!(x && (x.kind==='part' ? canReword() : canRewordClause(x)))) return; }
+  if(((el.dataset.special && el.dataset.special!=='coverLetter') || el.dataset.docTitle!=null) && !canReword()) return;
+  if(el.dataset.clBody!=null){ const x=c.clauses[+el.dataset.clBody]; x.body=el.value; $('#chips-'+el.dataset.clBody).innerHTML=chipsHTML(x); renderPreview(); changed(); return; }
+  if(el.dataset.clTitle!=null){ const k=+el.dataset.clTitle; const x=c.clauses[k]; x.title=el.value; $('#chips-'+k).innerHTML=chipsHTML(x); const nm=el.closest('.cl').querySelector('.cl-t'); if(nm) nm.textContent=el.value||'Untitled clause'; renderPreview(); changed(); return; }
+  if(el.dataset.special){ c[el.dataset.special]=el.value; renderPreview(); changed(); return; }
+  if(el.dataset.docTitle!=null){ c.docTitle=el.value; renderPreview(); changed(); return; }
+});
+document.addEventListener('change', async e => {
+  const el = e.target; const c = S.draft;
+  if(el.id==='hl'){ S.hl=el.checked; $('#paper').classList.toggle('hl', S.hl); return; }
+  if(el.dataset.insert){
+    const key=el.value; el.value=''; if(!key) return; const ta=document.getElementById(el.dataset.insert); if(!ta) return;
+    const tok='{{'+key+'}}'; const s=ta.selectionStart??ta.value.length, en=ta.selectionEnd??s;
+    ta.value = ta.value.slice(0,s)+tok+ta.value.slice(en); ta.focus(); ta.setSelectionRange(s+tok.length, s+tok.length);
+    ta.dispatchEvent(new Event('input', {bubbles:true})); return;
+  }
+  if(el.dataset.opt){ el.checked ? S.modal.optional.add(el.dataset.opt) : S.modal.optional.delete(el.dataset.opt); return; }
+  if(el.id==='t-add'){ if(el.value){ S.modal.ids.push(el.value); renderTplList(); } return; }
+  if(el.id==='company-logo-input'){
+    try{ const logo = await readLogo(el.files[0], 640, 260); S.pendingLogo = logo; S.settingsDirty=true;
+      const d = el.closest('.logo-drop'); const cur = d.querySelector('img, .ph'); const img = Object.assign(document.createElement('img'), {src:logo.src, alt:'Company logo'}); cur.replaceWith(img);
+      toast('Logo ready. Click Save settings to apply it.'); }
+    catch(err){ toast(err.message); }
+    el.value=''; return;
+  }
+  if(!c) return;
+  if(el.dataset.service){ toggleService(el.dataset.service, el.checked); return; }
+  if(el.dataset.actChange==='cl-toggle'){ const ti=+el.dataset.i, tx=c.clauses[ti]; tx.on = el.checked; if(tx.kind==='part'){ for(let j=ti+1;j<c.clauses.length && c.clauses[j].kind!=='part';j++) c.clauses[j].on = el.checked; } else if(el.checked){ for(let j=ti-1;j>=0;j--){ if(c.clauses[j].kind==='part'){ c.clauses[j].on = true; break; } } } renderPane(); renderPreview(); changed(); const n=document.getElementById(el.id); if(n) n.focus(); return; }
+  if(el.id==='add-lib'){ const id=el.value; const l=S.clauses[id]; if(!l) return; c.clauses.push(libCopy(id, true)); renderPane(); renderPreview(); changed(); toast('Added “'+l.title+'”'); return; }
+  if(el.dataset.docFlag){ c[el.dataset.docFlag] = el.checked; renderPane(); renderPreview(); changed(); const n=document.querySelector(`[data-doc-flag="${el.dataset.docFlag}"]`); if(n) n.focus(); return; }
+  if(el.id==='cover-img-input'){
+    try{ c.coverImage = await readLogo(el.files[0], 1100, 480, true); renderPane(); renderPreview(); changed(); }
+    catch(err){ toast(err.message); }
+    return;
+  }
+  if(el.id==='client-logo-input'){
+    try{ c.clientLogo = await readLogo(el.files[0], 480, 200); renderPane(); renderPreview(); changed(); }
+    catch(err){ toast(err.message); }
+    return;
+  }
+});
+document.addEventListener('toggle', e=>{ const d=e.target; if(d && d.matches && d.matches('details.fold')){ d.open ? S.openGroups.add(d.dataset.group) : S.openGroups.delete(d.dataset.group); } }, true);
+window.addEventListener('hashchange', route);
+window.addEventListener('beforeunload', ()=>{ if(S.dirty) flush(); });
+window.addEventListener('pagehide', ()=>{ if(S.dirty) flush(); });
+
+/* ---------- Data ---------- */
+function onData(kind){
+  if(kind==='contracts' && S.user && typeof S.user.profiles==='function'){
+    const ids=[...new Set(Object.values(S.contracts).map(c=>c.updatedBy).filter(x=>x && !(x in S.names)))];
+    if(ids.length) Promise.resolve(S.user.profiles(ids)).then(ps=>{ ids.forEach(id=>{ S.names[id] = (ps && ps[id] && ps[id].name) || ''; }); if(S.route==='contracts') render(); }).catch(()=>{});
+  }
+  renderChrome();
+  if(S.route==='contracts') return render();
+  if(S.route==='library'){ const a=document.activeElement; if(a && a.id==='libq') return; return render(); }
+  if(S.route==='settings'){ if(!S.settingsDirty) render(); return; }
+  if(S.route==='edit'){
+    if(!S.draft) return renderEditor();
+    if(kind==='contracts'){
+      const remote = S.contracts[S.editId];
+      if(!remote){ return; }
+      if(remote.updatedAt > S.lastSavedAt && remote.updatedBy !== S.me && !S.remoteNote){ S.remoteNote = true; renderEditor(); }
+      return;
+    }
+    if(kind==='clauses') hydrate(S.draft);
+    const a = document.activeElement; const typing = a && $('#pane') && $('#pane').contains(a) && a.matches('input,textarea,select');
+    if(!typing) renderPane();
+    renderPreview();
+  }
+}
+function subscribe(){
+  const db = S.db; const got = new Set();
+  const timer = setTimeout(()=>{ if(S.dbState==='loading'){ S.dbState='slow'; render(); } }, 10000);
+  const mark = k => { got.add(k); if(got.size===5 && (S.dbState==='loading'||S.dbState==='slow')){ clearTimeout(timer); S.dbState='ready'; } };
+  const fail = e => { clearTimeout(timer); S.dbState = 'error'; console.warn('db', e); render(); };
+  db.doc('settings/company').onSnapshot(snap=>{ S.settings = snap.exists ? (snap.data()||{}) : {}; cacheAsset(S.settings.logo?.src); mark('s'); onData('settings'); }, fail);
+  db.collection('clauses').onSnapshot(q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.clauses=o; mark('c'); onData('clauses'); }, fail);
+  db.collection('services').onSnapshot(q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.services=o; mark('v'); onData('services'); }, fail);
+  db.collection('templates').onSnapshot(q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.templates=o; mark('t'); onData('templates'); }, fail);
+  db.collection('contracts').orderBy('updatedAt','desc').limit(500).onSnapshot(q=>{ const o={}; const ord=[]; q.docs.forEach(d=>{ o[d.id]=d.data(); ord.push(d.id); }); S.contracts=o; S.contractOrder=ord; mark('k'); onData('contracts'); }, fail);
+}
+async function boot(){
+  route();
+  const C = window.claude;
+  if(!C || typeof C.use!=='function'){ S.dbState='none'; render(); return; }
+  let db=null, user=null, dl=null;
+  const safe = p => Promise.resolve(p).catch(()=>null);
+  [db, user, dl] = await Promise.all([safe(C.use('db')), safe(C.use('user')), safe(C.use('downloads'))]);
+  S.user=user; S.dl=dl;
+  if(user){
+    try{ S.me = await user.id(); }catch(_){}
+    try{ const p = await user.me(); S.myName = (p && p.name) || ''; }catch(_){}
+    try{ S.canEditLib = !!(await user.canEdit()); }catch(_){ S.canEditLib=false; }
+    try{ const w = await user.can('data.write'); S.canWrite = (w===null || w===undefined) ? true : !!w; }catch(_){ S.canWrite=true; }
+  }
+  if(!db){ S.dbState='none'; render(); return; }
+  S.db = db; S.dbState='loading'; render(); subscribe();
+}
+boot();
+})();
+</script>
+</body>
+</html>

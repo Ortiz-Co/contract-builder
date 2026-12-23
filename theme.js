@@ -11,6 +11,11 @@
   mq.addEventListener('change',label);
   document.addEventListener('DOMContentLoaded',label);
   document.addEventListener('click',function(e){
+    // phones: switching between Details, Clauses and Preview starts each one at its top
+    if(e.target.closest('.tabs [data-act="tab"]') && window.matchMedia('(max-width:900px)').matches) setTimeout(function(){
+      var m=document.querySelector('main'), b=document.querySelector('.ed-body');
+      if(m && b){ var y=m.scrollTop+b.getBoundingClientRect().top-m.getBoundingClientRect().top; if(m.scrollTop>y) m.scrollTop=y; }
+    },0);
     if(!e.target.closest('#theme-toggle')) return;
     choice = current()==='dark' ? 'light' : 'dark';
     try{ localStorage.setItem(KEY,choice); }catch(err){}

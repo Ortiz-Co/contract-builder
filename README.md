@@ -3,7 +3,6 @@
 Creates Ortiz&Co. proposals and agreements from a shared clause library, with PDF and Word downloads.
 
 Live app: https://claude.ai/artifact/U7PREztdKVb7FUbah13CFU
-Source version: `1798057385-872e`
 
 ## Status
 
@@ -14,7 +13,7 @@ Source version: `1798057385-872e`
 | `index.html` | The whole app: markup, styles and script | **Missing** |
 | `logo.png` | Company logo | **Missing** |
 | `brand.css` | The Ortiz&Co. design system applied to the app. Loads after the page's own styles and leaves contract pages alone | Matches the live app |
-| `theme.js` | Light/dark switch in the header | Matches the live app |
+| `theme.js` | Light/dark switch, and tab scrolling on phones | Matches the live app |
 | `ortiz-and-co-logo*.svg` | Header logos from Ortiz-Co/design-system | Matches the live app |
 | `fonts.css`, `fonts/` | Inter, Crimson Pro and JetBrains Mono for the app; Carlito, IBM Plex Sans and Source Serif 4 for contracts | Matches the live app |
 | `jspdf.umd.min.js` | jsPDF 2.5.1, builds the PDFs | Matches the live app |

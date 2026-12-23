@@ -114,3 +114,16 @@ tbody tr.row-av:hover td{background:var(--line)}
 .toast{border-radius:6px;font-size:14px}
 .ed-right{background:var(--surface-2)}
 .tpl h3 .tag{display:inline-block}
+
+/* light/dark switch */
+.theme-toggle{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer;flex:none}
+.theme-toggle:hover{background:var(--surface-2);border-color:var(--ink)}
+.theme-toggle svg{width:20px;height:20px}
+.theme-toggle .sun{display:none}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .theme-toggle .sun{display:block}
+  :root:not([data-theme="light"]) .theme-toggle .moon{display:none}
+}
+:root[data-theme="dark"] .theme-toggle .sun{display:block}
+:root[data-theme="dark"] .theme-toggle .moon{display:none}
+@media (max-width:900px){.theme-toggle{width:44px;height:44px}}

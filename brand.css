@@ -275,3 +275,5 @@ select.inp{appearance:none;padding-right:36px;background-image:url("data:image/s
 :root[data-theme="dark"] .pill{--tag:#383835;--tag-dot:#b3b3ad}
 :root[data-theme="dark"] .pill.sent{--tag:#5c4c1a;--tag-dot:#ffdf6c}
 :root[data-theme="dark"] .pill.signed{--tag:#1b4a36;--tag-dot:#6fd6a3}
+
+input[type=checkbox]{accent-color:var(--accent)}

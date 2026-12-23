@@ -1190,7 +1190,7 @@ function route(){
   if(h.startsWith('edit-')){ S.route='edit'; S.editId=h.slice(5); if(prevId!==S.editId || prev!=='edit'){ S.draft=null; S.expanded=new Set(); S.tab='details'; S.remoteNote=false; } }
   else if(h==='library' || h==='settings') { S.route=h; S.editId=null; S.draft=null; }
   else { S.route='contracts'; S.editId=null; S.draft=null; }
-  if(S.route==='settings'){ S.settingsDirty=false; S.pendingLogo=undefined; }
+  if(S.route==='settings'){ S.settingsDirty=false; S.pendingLogo=undefined; S.rateQ=''; S.rateOpen=null; }
   closeModal();
   render();
 }
@@ -1199,7 +1199,7 @@ function render(){
   const v = $('#view');
   if(S.route==='edit') return renderEditor();
   if(S.route==='library') v.innerHTML = libraryHTML();
-  else if(S.route==='settings') v.innerHTML = settingsHTML();
+  else if(S.route==='settings'){ v.innerHTML = settingsHTML(); syncSettings(); if(S.rateQ) filterRates(); }
   else v.innerHTML = contractsHTML();
 }
 function statusBanner(){
@@ -1615,47 +1615,120 @@ async function saveTemplate(){
 }
 
 /* ---------- Settings ---------- */
+const RATE_GROUPS = [
+  ['labor','Labor',['dec_st','team_st','sm_labor_discount','st_window']],
+  ['freight','Material handling & freight',['mh_st','mh_ot','sph_pct','mh_discount','free_weight','shipping_discount','storage_days','fedex_fee']],
+  ['furniture','Furniture & specialty items',['std_furn_discount','custom_furn_discount','specialty_fee','table_price','chair_price','basket_price','stanchion_price']],
+  ['carpet','Carpet, cleaning & drape',['carpet_rate','aisle_carpet_rate','carpet_logo_rate','cleaning_rate','drape_free_ft','drape_3','drape_8','drape_12','drape_16']],
+  ['booths','Booths & lounges',['booth_nsf','lounge_nsf','booth_min','booth_size','booth_pkg','lounge_ratio','extra_lounge']],
+  ['entrance','Registration & entrance',['reg_counters','reg_value','entrance_value','branding_discount']],
+  ['graphics','Graphics',FIELDS.filter(f=>f.key.startsWith('gfx_')).map(f=>f.key)],
+  ['payment','Deposits & payment',['deposit_pct','payment_days','late_fee_pct','balance_due_days','deposit_initial_pct','deposit_second_pct','deposit_second_days','invoice_due_days','dispute_days','escalation_pct']],
+  ['cancel','Cancellation',['cancel_days','cancel_pct_180','cancel_pct_121','cancel_pct_61','cancel_pct_31','cancel_pct_30']],
+  ['deadlines','Deadlines & working hours',['av_change_deadline','artwork_deadline','straight_time_hours','floorplan_revisions']],
+  ['legal','Legal terms',['term_months','termination_days','cure_days','confidentiality_years','governing_state','freight_liability_terms']],
+  ['lists','Proposal lists',FIELDS.filter(f=>f.group==='lists').map(f=>f.key)],
+];
 function settingsHTML(){
   const s = S.settings; const can = S.canEditLib; const ro = can?'':'readonly';
-  const f = (id, label, val, o={}) => `<div class="f ${o.full?'full':''}"><label for="${id}">${label}</label>${o.area?`<textarea class="inp" id="${id}" data-set="${o.key}" rows="3" placeholder="${esc(o.ph||'')}" ${ro}>${esc(val||'')}</textarea>`:`<input class="inp" id="${id}" data-set="${o.key}" value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" ${o.type?`type="${o.type}"`:''} ${ro}>`}</div>`;
+  const f = (id, label, val, o={}) => `<div class="f ${o.full?'full':''}"><label for="${id}">${label}</label>${o.area?`<textarea class="inp" id="${id}" data-set="${o.key}" rows="3" placeholder="${esc(o.ph||'')}" ${ro}>${esc(val||'')}</textarea>`:`<input class="inp" id="${id}" data-set="${o.key}" value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" ${o.type?`type="${o.type}"`:''} ${ro}>`}${o.hint?`<p class="hint">${o.hint}</p>`:''}</div>`;
   const B = brand(); const logo = s.logo; const defs = s.defaults || {};
-  const color = (key, label, val) => `<div class="f"><label for="s-${key}">${label}</label><div class="affix"><input class="inp" type="color" id="s-${key}-pick" data-color-for="s-${key}" value="${esc(val)}" ${can?'':'disabled'} style="width:46px;padding:2px"><input class="inp" id="s-${key}" data-set="${key}" value="${esc(val)}" ${ro}></div></div>`;
-  const defGroups = [['money','Fees & payment'],['terms','Dates & legal terms'],['rates','Rates & pricing'],['lists','Proposal lists']].map(([g,label])=>{
-    const fs = FIELDS.filter(x=>x.group===g && x.def!=null);
-    return `<details class="fold" ${g==='rates'?'open':''}><summary><span>${label}</span><span class="hint">${fs.length} defaults</span></summary><div class="fgrid">${fs.map(x=>{
-      const v = defs[x.key] ?? x.def; const id='d-'+x.key;
-      const input = x.type==='textarea' ? `<textarea class="inp" id="${id}" data-def="${x.key}" rows="${x.rows||3}" ${ro}>${esc(v)}</textarea>` :
-        x.type==='money' ? `<div class="affix"><span>$</span><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" inputmode="decimal" ${ro}></div>` :
-        `<div class="affix"><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${ro}>${x.suffix?`<span>${esc(x.suffix)}</span>`:''}</div>`;
-      return `<div class="f ${x.full||x.type==='textarea'?'full':''}"><label for="${id}">${esc(x.label)}</label>${input}</div>`; }).join('')}</div></details>`;
+  const color = (key, label, val) => `<div class="f"><label for="s-${key}">${label}</label><div class="affix"><input class="inp" type="color" id="s-${key}-pick" data-color-for="s-${key}" value="${esc(val)}" aria-label="Pick the ${label.toLowerCase()}" ${can?'':'disabled'}><input class="inp" id="s-${key}" data-set="${key}" data-hex value="${esc(val)}" ${ro}></div></div>`;
+  // Every field with a default appears once; anything not in a group above lands in "More defaults"
+  const withDef = FIELDS.filter(x=>x.def!=null && ['money','terms','rates','lists'].includes(x.group)); const placed = new Set(RATE_GROUPS.flatMap(g=>g[2]));
+  const rest = withDef.filter(x=>!placed.has(x.key)).map(x=>x.key);
+  const groups = [...RATE_GROUPS, ...(rest.length ? [['more','More defaults',rest]] : [])];
+  const control = (x, label) => {
+    const v = defs[x.key] ?? x.def; const id='d-'+x.key; const aria = label ? `aria-label="${esc(label)}"` : '';
+    return x.type==='textarea' ? `<textarea class="inp" id="${id}" data-def="${x.key}" rows="${x.rows||3}" ${aria} ${ro}>${esc(v)}</textarea>` :
+      x.type==='money' ? `<div class="affix"><span>$</span><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" inputmode="decimal" ${aria} ${ro}></div>` :
+      x.suffix ? `<div class="affix"><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${aria} ${ro}><span>${esc(x.suffix)}</span></div>` :
+      `<input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${aria} ${ro}>`;
+  };
+  const field = x => `<div class="f def-f ${x.full||x.type==='textarea'?'full':''}" data-find="${esc(x.label.toLowerCase())}"><label for="d-${x.key}">${esc(x.label)}</label>${control(x)}</div>`;
+  const gfxTable = keys => {
+    const rows = keys.filter(k=>k.endsWith('_early')).map(k=>[FMAP[k], FMAP[k.replace('_early','_late')]]);
+    return `<table class="gfx"><thead><tr><th scope="col">Item</th><th scope="col">21+ days before set</th><th scope="col">Within 21 days or on-site</th></tr></thead><tbody>${rows.map(([a,b])=>`<tr class="def-f" data-find="${esc(a.label.toLowerCase())}"><th scope="row">${esc(a.label.replace('Graphics: ','').replace(/, 21\+.*$/,''))}</th><td data-l="21+ days">${control(a,a.label)}</td><td data-l="Within 21 days">${control(b,b.label)}</td></tr>`).join('')}</tbody></table>`;
+  };
+  const folds = groups.map(([g,label,keys])=>{
+    const fs = keys.map(k=>FMAP[k]).filter(x=>x && x.def!=null); const id='set-'+g;
+    return `<details class="fold" data-group="${id}" data-name="${esc(label.toLowerCase())}" ${S.openGroups.has(id)?'open':''}><summary><span>${esc(label)}</span><span class="count">${fs.length}</span></summary>${g==='graphics' ? gfxTable(keys) : `<div class="fgrid">${fs.map(field).join('')}</div>`}</details>`;
   }).join('');
-  return `<div class="page">${statusBanner()}
-    <div class="page-head"><div><h1>Company settings</h1><p>Entered once, filled into every contract: cover page, letterhead, signature block, and the default rates new contracts start with.</p></div>
-      ${can?`<button class="btn primary" data-act="settings-save">Save settings</button>`:''}</div>
+  const nav = [['sec-company','Company details'],['sec-look','Contract look'],['sec-numbering','Numbering & wording'],['sec-rates','Default rates & terms']];
+  return `<div class="page set-page">${statusBanner()}
+    <div class="page-head"><div><h1>Company settings</h1><p>Entered once, filled into every contract.</p></div></div>
     ${can?'':'<div class="banner info">Only editors can change company settings.</div>'}
-    <div class="settings">
-      <div class="card"><fieldset><legend>Your company</legend><div class="fgrid">
-        <div class="f full"><label>Logo</label><div class="logo-drop">${logo?`<img src="${esc(logo.src)}" alt="Company logo" id="set-logo-img">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${can?`<label class="btn sm file-label">${logo?'Replace':'Upload logo'}<input type="file" accept="image/*" class="sr" id="company-logo-input"></label>${logo?'<button class="btn sm ghost" data-act="logo-remove">Remove</button>':''}`:''}</div><span class="hint">PNG with a transparent background looks best.</span></div></div>
-        ${f('s-name','Legal company name', s.companyName, {key:'companyName', full:true, ph:'Your Company LLC'})}
-        ${f('s-brand','Brand name (cover, letters, footer)', s.brandName, {key:'brandName', full:true, ph:'Short name clients know you by'})}
-        ${f('s-addr','Address', s.companyAddress, {key:'companyAddress', full:true, area:true, ph:'Street\nCity, State ZIP'})}
-        ${f('s-email','Email for notices', s.companyEmail, {key:'companyEmail', full:true, ph:'contracts@yourcompany.com'})}
-        ${f('s-signer','Who signs for you', s.signerName, {key:'signerName', ph:'Full name'})}
-        ${f('s-title','Their title', s.signerTitle, {key:'signerTitle', ph:'President'})}
-      </div></fieldset>
-      <fieldset style="margin-top:18px"><legend>Brand</legend><div class="fgrid">
-        ${color('brandColor','Heading color', B.color)}${color('accentColor','Accent color', B.accent)}
-        <div class="f full"><label for="s-font">Document typeface</label><select class="inp" id="s-font" data-set="docFont" ${can?'':'disabled'}><option value="sans" ${B.serif?'':'selected'}>Clean sans-serif (Calibri in Word)</option><option value="serif" ${B.serif?'selected':''}>Classic serif (Times in Word)</option></select></div>
-      </div></fieldset></div>
-      <div class="card"><fieldset><legend>Numbering & wording</legend><div class="fgrid">
-        ${f('s-prefix','Agreement number prefix', s.numberPrefix, {key:'numberPrefix', ph:'OC'})}
-        <div class="f"><label>Next number looks like</label><div class="inp" style="background:var(--surface-2);font-variant-numeric:tabular-nums" id="num-preview">${esc(nextNumber())}</div></div>
+    <div class="set">
+      <nav class="set-nav" aria-label="Settings sections">${nav.map(([id,l],i)=>`<button type="button" data-act="jump" data-v="${id}" ${i===0?'aria-current="true"':''}>${esc(l)}</button>`).join('')}</nav>
+      <div class="set-main">
+        <section class="card set-sec" id="sec-company" aria-labelledby="h-company"><h2 id="h-company">Company details</h2>
+          <p class="set-intro">Used on the cover, letterhead and signature block of every contract, including drafts. Download a final copy of any signed contract before changing these.</p>
+          <div class="fgrid">
+            ${f('s-name','Legal company name', s.companyName, {key:'companyName', ph:'Your Company LLC'})}
+            ${f('s-brand','Brand name', s.brandName, {key:'brandName', ph:'Short name clients know you by', hint:'Shown on the cover, letters and footer.'})}
+            ${f('s-addr','Address', s.companyAddress, {key:'companyAddress', full:true, area:true, ph:'Street\nCity, State ZIP'})}
+            ${f('s-email','Email for notices', s.companyEmail, {key:'companyEmail', full:true, ph:'contracts@yourcompany.com'})}
+            ${f('s-signer','Who signs for you', s.signerName, {key:'signerName', ph:'Full name'})}
+            ${f('s-title','Their title', s.signerTitle, {key:'signerTitle', ph:'President'})}
+          </div></section>
+        <section class="card set-sec" id="sec-look" aria-labelledby="h-look"><h2 id="h-look">Contract look</h2>
+          <p class="set-intro">The logo, colors and typeface on your contracts. The sample updates as you make changes.</p>
+          <div class="look"><div class="fgrid">
+            <div class="f full"><span class="lbl">Logo</span><div class="logo-drop">${logo?`<img src="${esc(logo.src)}" alt="Company logo" id="set-logo-img">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${can?`<label class="btn sm file-label">${logo?'Replace':'Upload logo'}<input type="file" accept="image/*" class="sr" id="company-logo-input"></label>${logo?'<button class="btn sm ghost" data-act="logo-remove">Remove</button>':''}`:''}</div></div><p class="hint">PNG with a transparent background looks best.</p></div>
+            ${color('brandColor','Heading color', B.color)}${color('accentColor','Accent color', B.accent)}
+            ${can?`<div class="f full"><button type="button" class="btn sm" data-act="brand-colors" style="align-self:flex-start">Use Ortiz&amp;Co. brand colors</button></div>`:''}
+            <div class="f full"><label for="s-font">Document typeface</label><select class="inp" id="s-font" data-set="docFont" ${can?'':'disabled'}><option value="sans" ${B.serif?'':'selected'}>Clean sans-serif (Calibri in Word)</option><option value="serif" ${B.serif?'selected':''}>Classic serif (Times in Word)</option></select></div>
+          </div>
+          <div class="look-prev"><span class="lbl">Sample</span><div class="sheets" id="set-preview"></div></div></div></section>
+        <section class="card set-sec" id="sec-numbering" aria-labelledby="h-numbering"><h2 id="h-numbering">Numbering & wording</h2>
+          <div class="fgrid">
+            ${f('s-prefix','Agreement number prefix', s.numberPrefix, {key:'numberPrefix', ph:'OC'})}
+            <div class="f"><span class="lbl">Next number looks like</span><div class="next-num" id="num-preview">${esc(nextNumber())}</div></div>
+          </div>
+          <label class="lock"><input type="checkbox" data-set-check="lockWording" ${s.lockWording===false?'':'checked'} ${can?'':'disabled'}><span><b>Lock approved wording</b><span class="hint">Sales can pick which clauses go into a contract and fill in the fields, but can't reword legal clauses. Clauses marked “Sales can edit” stay editable.</span></span></label></section>
+        <section class="card set-sec" id="sec-rates" aria-labelledby="h-rates"><h2 id="h-rates">Default rates & terms</h2>
+          <p class="set-intro">Every new contract starts with these. Contracts already drafted keep their own numbers.</p>
+          <input class="search" id="rateq" type="search" placeholder="Find a rate or term" value="${esc(S.rateQ||'')}" aria-label="Find a rate or term">
+          <div class="folds">${folds}<p class="hint" id="rate-none" hidden>No rates or terms match that search.</p></div></section>
+        ${can?`<div class="savebar" id="savebar"><span id="save-msg" role="status"></span><button class="btn ghost" data-act="settings-discard">Discard</button><button class="btn primary" data-act="settings-save">Save settings</button></div>`:''}
       </div>
-      <label class="checks" style="margin-top:12px"><span style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-set-check="lockWording" ${s.lockWording===false?'':'checked'} ${can?'':'disabled'} style="margin-top:3px"> <span><b>Lock approved wording.</b> Sales can pick which clauses go into a contract and fill in the fields, but can't reword legal clauses. Clauses marked “Sales can edit” stay editable.</span></span></label></fieldset>
-      <fieldset style="margin-top:18px"><legend>Default rates & terms for new contracts</legend><p class="hint" style="margin:-4px 0 10px">Update these once a year and every new contract picks them up. Contracts already drafted keep their own numbers.</p>${defGroups}</fieldset>
-      <p class="hint" style="margin-top:14px">Changing company details updates the cover, letterhead and signature block on every contract, including drafts. Download a final copy of any signed contract before changing them.</p></div>
     </div></div>`;
 }
+/* Keeps the save bar, color pickers and sample in step with what is typed */
+function syncSettings(){
+  if(S.route!=='settings') return;
+  const bar = $('#savebar');
+  if(bar){ bar.classList.toggle('dirty', S.settingsDirty); $('#save-msg').textContent = S.settingsDirty ? 'You have unsaved changes.' : 'All changes saved'; bar.querySelectorAll('button').forEach(b=>{ b.disabled = !S.settingsDirty; }); }
+  const val = k => { const el = document.querySelector(`[data-set="${k}"]`); return el ? el.value.trim() : ''; };
+  document.querySelectorAll('[data-hex]').forEach(el=>{ const ok = /^#?[0-9a-f]{6}$/i.test(el.value.trim()); el.setAttribute('aria-invalid', String(!ok)); const p = $('#'+el.id+'-pick'); if(ok && p) p.value = '#'+el.value.trim().replace('#','').toLowerCase(); });
+  const box = $('#set-preview'); if(!box) return;
+  const hex = (v, d) => /^#?[0-9a-f]{6}$/i.test(v) ? '#'+v.replace('#','') : d;
+  box.style.setProperty('--brand', hex(val('brandColor'),'#24467A')); box.style.setProperty('--brand-2', hex(val('accentColor'),'#FFE309'));
+  box.style.setProperty('--font-doc', val('docFont')==='serif' ? '"Source Serif 4", Georgia, serif' : 'Carlito, Calibri, "Segoe UI", Arial, sans-serif');
+  const logo = S.pendingLogo !== undefined ? S.pendingLogo : S.settings.logo;
+  const html = `<article class="paper mini">${letterheadHTML({company:{name:val('companyName'), address:val('companyAddress'), email:val('companyEmail'), logo}})}<h2 class="part">Section heading</h2><p>Contract text looks like this. ${esc(val('brandName')||val('companyName')||'Your company')} appears on the cover, letters and footer.</p><div class="mini-sig"><b>${esc(val('signerName')||'Signer name')}</b><br>${esc(val('signerTitle')||'Title')}</div></article>`;
+  if(box.dataset.html !== html){ box.innerHTML = html; box.dataset.html = html; }
+}
+function filterRates(){
+  const q = (S.rateQ||'').trim().toLowerCase(); const folds = [...document.querySelectorAll('#sec-rates details.fold')]; if(!folds.length) return;
+  if(q && !S.rateOpen) S.rateOpen = new Set(folds.filter(d=>d.open).map(d=>d.dataset.group));
+  let any = false;
+  folds.forEach(d=>{
+    const whole = q && d.dataset.name.includes(q); let hits = 0;
+    d.querySelectorAll('.def-f').forEach(x=>{ const hit = !q || whole || x.dataset.find.includes(q); x.hidden = !hit; if(hit) hits++; });
+    d.hidden = !hits; if(hits) any = true;
+    if(q) d.open = hits>0; else if(S.rateOpen) d.open = S.rateOpen.has(d.dataset.group);
+  });
+  if(!q) S.rateOpen = null;
+  $('#rate-none').hidden = any;
+}
+document.addEventListener('scroll', e=>{
+  if(S.route!=='settings' || e.target.id!=='view') return;
+  const top = e.target.getBoundingClientRect().top; const secs = [...document.querySelectorAll('.set-sec')]; if(!secs.length) return;
+  const atEnd = e.target.scrollTop + e.target.clientHeight >= e.target.scrollHeight - 4;
+  const cur = atEnd ? secs[secs.length-1] : (secs.filter(x=>x.getBoundingClientRect().top - top < 140).pop() || secs[0]);
+  document.querySelectorAll('.set-nav button').forEach(b=>{ if(b.dataset.v===cur.id) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
+}, true);
 async function saveSettings(){
   const data = {...S.settings};
   document.querySelectorAll('[data-set]').forEach(el=>{ data[el.dataset.set] = el.value; });
@@ -1719,8 +1792,11 @@ document.addEventListener('click', async e => {
     case 'tr-up': case 'tr-down': { S.modalDirty=true; const M=S.modal, a=+i, b=act==='tr-up'?a-1:a+1; [M.ids[a],M.ids[b]]=[M.ids[b],M.ids[a]]; renderTplList(); return; }
     case 'tr-remove': S.modalDirty=true; S.modal.ids.splice(+i,1); renderTplList(); return;
     case 'copy-token': try{ await navigator.clipboard.writeText('{{'+t.dataset.key+'}}'); toast('Copied {{'+t.dataset.key+'}}'); }catch(err){ toast('Type {{'+t.dataset.key+'}} into any clause.'); } return;
-    case 'settings-save': t.disabled=true; await saveSettings(); t.disabled=false; return;
-    case 'logo-remove': S.pendingLogo=null; S.settingsDirty=true; { const d=t.closest('.logo-drop'); d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Logo'})); t.remove(); } toast('Logo will be removed when you save'); return;
+    case 'settings-save': t.disabled=true; await saveSettings(); t.disabled=false; syncSettings(); return;
+    case 'settings-discard': confirmBox('Discard your changes?', 'Company settings go back to the last saved version.', 'Discard changes', ()=>{ S.settingsDirty=false; S.pendingLogo=undefined; render(); }, 'Keep editing'); return;
+    case 'brand-colors': [['s-brandColor','#000000'],['s-accentColor','#FFDF6C']].forEach(([id,v])=>{ const el=document.getElementById(id); if(el) el.value=v; }); S.settingsDirty=true; syncSettings(); return;
+    case 'jump': { const el=document.getElementById(t.dataset.v); if(el) el.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
+    case 'logo-remove': S.pendingLogo=null; S.settingsDirty=true; { const d=t.closest('.logo-drop'); d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Logo'})); t.remove(); } toast('Logo will be removed when you save'); syncSettings(); return;
   }
 });
 document.addEventListener('keydown', e => {
@@ -1744,6 +1820,7 @@ document.addEventListener('input', e => {
   if(el.dataset.special){ c[el.dataset.special]=el.value; renderPreview(); changed(); return; }
   if(el.dataset.docTitle!=null){ c.docTitle=el.value; renderPreview(); changed(); return; }
 });
+document.addEventListener('input', e=>{ if(S.route!=='settings') return; if(e.target.id==='rateq'){ S.rateQ=e.target.value; filterRates(); return; } syncSettings(); });
 document.addEventListener('change', async e => {
   const el = e.target; const c = S.draft;
   if(el.id==='hl'){ S.hl=el.checked; $('#paper').classList.toggle('hl', S.hl); return; }
@@ -1757,7 +1834,7 @@ document.addEventListener('change', async e => {
   if(el.id==='t-add'){ if(el.value){ S.modal.ids.push(el.value); renderTplList(); } return; }
   if(el.id==='company-logo-input'){
     try{ const logo = await readLogo(el.files[0], 640, 260); S.pendingLogo = logo; S.settingsDirty=true;
-      const d = el.closest('.logo-drop'); const cur = d.querySelector('img, .ph'); const img = Object.assign(document.createElement('img'), {src:logo.src, alt:'Company logo'}); cur.replaceWith(img);
+      const d = el.closest('.logo-drop'); const cur = d.querySelector('img, .ph'); const img = Object.assign(document.createElement('img'), {src:logo.src, alt:'Company logo'}); cur.replaceWith(img); syncSettings();
       toast('Logo ready. Click Save settings to apply it.'); }
     catch(err){ toast(err.message); }
     el.value=''; return;

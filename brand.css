@@ -233,7 +233,7 @@ tbody tr.row-av:hover td{background:var(--line)}
 #discard-bar{align-items:center}
 #discard-bar .left{font-weight:600}
 .ico{width:18px;height:18px;display:block;flex:none}
-.icon-btn{display:inline-grid;place-items:center;min-height:28px;font-weight:600}
+.icon-btn{display:inline-grid;place-items:center;font-weight:600}
 .file-label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .row-link{color:inherit;text-decoration:none}
 .table tbody tr:hover .row-link{text-decoration:underline;text-underline-offset:3px}

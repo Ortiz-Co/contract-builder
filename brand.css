@@ -1,0 +1,116 @@
+/* Ortiz&Co. design system (Ortiz-Co/design-system), applied to Contract Builder.
+   Loads after the page's own styles. Remove the brand.css link to undo it.
+   It styles the app only: contract pages keep the colors and type set in Company settings. */
+@font-face{font-family:"Crimson Pro";src:url("fonts/CrimsonPro-Variable.woff2") format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("fonts/JetBrainsMono-Variable.woff2") format("woff2");font-weight:100 800;font-display:swap}
+
+:root{
+  --bg:#ffffff; --surface:#ffffff; --surface-2:#f5f5f2; --ink:#111110; --muted:#5a5a55; --line:#dededa; --line-strong:#7d7d77;
+  --accent:#000000; --accent-hover:#3a3a37; --accent-ink:#ffffff; --accent-soft:#fff4cc; --dot:#ffdf6c; --on-dot:#000000;
+  --ok:#0a6146; --ok-soft:#d9f1e4; --warn:#8a3b00; --warn-soft:#ffe6d3; --danger:#b3261e; --danger-soft:#fde4e1;
+  --mf:#ecece8; --mf-ink:#111110; --miss:#ffdf6c; --miss-ink:#000000;
+  --font-ui:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading:"Minion Pro", minion-pro, "Crimson Pro", Georgia, serif;
+  --r:12px; --shadow:0 1px 2px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06); --shadow-overlay:0 8px 32px rgba(0,0,0,.18);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121212; --surface:#1e1e1d; --surface-2:#0a0a0a; --ink:#f5f5f2; --muted:#b3b3ad; --line:#383835; --line-strong:#8c8c86;
+    --accent:#ffdf6c; --accent-hover:#ffeba6; --accent-ink:#000000; --accent-soft:#3a3114;
+    --ok:#6fd6a3; --ok-soft:#123527; --warn:#ffb27d; --warn-soft:#41220d; --danger:#ff9a90; --danger-soft:#451a17;
+    --shadow:0 1px 2px rgba(0,0,0,.5); --shadow-overlay:0 8px 32px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121212; --surface:#1e1e1d; --surface-2:#0a0a0a; --ink:#f5f5f2; --muted:#b3b3ad; --line:#383835; --line-strong:#8c8c86;
+  --accent:#ffdf6c; --accent-hover:#ffeba6; --accent-ink:#000000; --accent-soft:#3a3114;
+  --ok:#6fd6a3; --ok-soft:#123527; --warn:#ffb27d; --warn-soft:#41220d; --danger:#ff9a90; --danger-soft:#451a17;
+  --shadow:0 1px 2px rgba(0,0,0,.5); --shadow-overlay:0 8px 32px rgba(0,0,0,.6);
+}
+/* the contract itself is not restyled */
+.sheets{--font-ui:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif}
+
+/* header */
+.topbar{background:var(--bg);gap:8px 32px;padding:10px 20px}
+.brand{gap:14px}
+.brand .logo{height:32px;width:auto;max-width:none}
+.brand .logo-dark{display:none}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .brand .logo-light{display:none}
+  :root:not([data-theme="light"]) .brand .logo-dark{display:block}
+}
+:root[data-theme="dark"] .brand .logo-light{display:none}
+:root[data-theme="dark"] .brand .logo-dark{display:block}
+.brand-text{border-left:1px solid var(--line);padding-left:14px}
+.brand-text span,.sync,.save-state{font-size:13px}
+.nav{gap:20px;flex-wrap:wrap}
+.nav a{padding:8px 0;border-radius:0;font-weight:600}
+.nav a:hover{background:transparent;color:var(--ink)}
+.nav a[aria-current="page"]{background:transparent;color:var(--ink);box-shadow:inset 0 -3px var(--accent)}
+
+/* headings */
+.page-head h1,.modal-head h2,.tpl h3{font-family:var(--font-heading);font-weight:500}
+.page-head h1{font-size:30px;line-height:36px}
+.modal-head h2,.tpl h3{font-size:22px;line-height:28px}
+.tpl h3 .tag{font-family:var(--font-ui);vertical-align:middle}
+.side-h{font:600 14px/20px var(--font-ui);color:var(--ink)}
+.side-h + .hint{margin-top:-6px}
+legend,.cat h3,details.fold summary{font:600 14px/20px var(--font-ui);letter-spacing:0;text-transform:none;color:var(--ink)}
+.cl-part .cl-name,.trow.part .t{font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink)}
+
+/* buttons */
+.btn,.seg button,.tabs button{font-weight:600}
+.btn{border-color:var(--line-strong)}
+.btn:hover{background:var(--surface-2);border-color:var(--ink)}
+.btn.primary:hover{filter:none;background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.ghost,.btn.ghost:hover{border-color:transparent}
+.btn.sm{font-size:13px;padding:5px 10px}
+.btn:disabled{opacity:1;background:var(--surface-2);border-color:var(--line);color:var(--muted)}
+.seg{border-color:var(--line-strong)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tabs{gap:20px}
+.tabs button{padding:10px 0;border-bottom-width:3px}
+.tabs button:hover,.tabs button[aria-selected="true"]{color:var(--ink)}
+.icon-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* fields */
+.inp,.search,.affix span,.logo-drop{border-color:var(--line-strong)}
+.inp:hover,.search:hover{border-color:var(--ink)}
+.inp:focus,.search:focus,.ed-title:focus{border-color:var(--line-strong);box-shadow:none;outline:2px solid var(--accent);outline-offset:2px}
+.affix .inp:focus{position:relative;z-index:1}
+.f label{font-size:14px;font-weight:600;color:var(--ink)}
+.f label .muted{font-weight:400}
+.f.is-missing label::after{font-size:13px;font-weight:600}
+.affix span{font-size:13px}
+.inp::placeholder,.search::placeholder{color:var(--muted);opacity:1}
+textarea.inp.tall{font-family:var(--font-ui)}
+@media (max-width:900px){.inp,.search{font-size:16px}}
+
+/* lists, cards and messages */
+.table th{background:var(--surface-2);font-size:14px;font-weight:600}
+.table-wrap{border-radius:var(--r)}
+.row-title,.table .num,.auto dd{font-variant-numeric:tabular-nums lining-nums}
+tbody tr.row-expo td{background:var(--accent-soft)}
+tbody tr.row-av td{background:var(--surface-2)}
+tbody tr.row-expo:hover td,tbody tr.row-av:hover td{background:color-mix(in srgb, var(--accent-soft) 60%, var(--line))}
+tbody tr.row-av:hover td{background:var(--line)}
+.banner,.missing-box,.auto,.logo-drop,.svc,.cl,details.fold{border-radius:6px}
+.banner.info{background:var(--surface-2);color:var(--ink)}
+.pill,.chip,.tag{border-radius:4px;font-size:13px;font-weight:600;padding:1px 8px}
+.pill.draft{color:var(--ink);background:var(--surface-2)}
+.pill.sent{background:var(--dot);color:var(--on-dot)}
+.pill.example{background:var(--surface-2);color:var(--ink);border:1px solid var(--line)}
+.chip.edited,.tag.strong{background:var(--accent-soft);color:var(--ink)}
+.chip-btn{font-size:13px;border-radius:4px}
+.svc:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.small,.hint,.row-sub,.cl-snip,.cl-num,.pv-bar,.tpl p,.tpl .meta,.lc-main p,.pick span,.trow label,.missing-box,.auto dl{font-size:13px}
+.logo-drop .ph{font-size:13px}
+.token{font-family:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;font-size:13px}
+.card,.modal,.pick button{border-radius:var(--r)}
+.modal,.toast{box-shadow:var(--shadow-overlay)}
+.modal-bg{background:rgba(0,0,0,.6)}
+.pick button{border-color:var(--line-strong)}
+.toast{border-radius:6px;font-size:14px}
+.ed-right{background:var(--surface-2)}
+.tpl h3 .tag{display:inline-block}

@@ -332,8 +332,6 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);z-index:60;max-width:90vw}
 </style>
-<link href="brand.css" rel="stylesheet">
-<script src="theme.js"></script>
 </head>
 <body>
 <div class="app">
@@ -344,8 +342,7 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
       <a href="#library" data-nav="library">Clause library</a>
       <a href="#settings" data-nav="settings">Company settings</a>
     </nav>
-    <div class="sync" id="sync" role="status"><span class="dot"></span><span>Connecting…</span></div>
-    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark mode"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+    <div class="sync" id="sync"><span class="dot"></span><span>Connecting…</span></div>
   </header>
   <main id="view"></main>
 </div>
@@ -562,7 +559,7 @@ const TENS=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','
 function w3(n){ let s=''; if(n>=100){ s+=ONES[Math.floor(n/100)]+' Hundred'; n%=100; if(n) s+=' '; } if(n>=20){ s+=TENS[Math.floor(n/10)]; if(n%10) s+='-'+ONES[n%10]; } else if(n>0) s+=ONES[n]; return s; }
 function words(n){ if(n===0) return 'Zero'; const u=['','Thousand','Million','Billion']; const parts=[]; let i=0; while(n>0 && i<u.length){ const c=n%1000; if(c) parts.unshift(w3(c)+(u[i]?' '+u[i]:'')); n=Math.floor(n/1000); i++; } return parts.join(' '); }
 function feeWords(a){ const t=Math.round(a*100), d=Math.floor(t/100), c=t%100; return `${words(d)}${c?` and ${pad(c)}/100`:''} Dollars (${fmtMoney(a)})`; }
-function relTime(ts){ if(!ts) return ''; const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<86400*7) return Math.floor(s/86400)+'d ago'; return new Date(ts).toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}); }
+function relTime(ts){ if(!ts) return ''; const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago'; if(s<86400) return Math.floor(s/3600)+'h ago'; if(s<86400*7) return Math.floor(s/86400)+'d ago'; return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
 const slug = s => String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'contract';
 
 function toast(msg){ const r=$('#toast-root'); r.innerHTML=`<div class="toast">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t=setTimeout(()=>{ r.innerHTML=''; }, 3200); }
@@ -576,13 +573,6 @@ function showDates(a, b){
   if(A.getFullYear()===B.getFullYear() && A.getMonth()===B.getMonth()) return `${mo(A)} ${A.getDate()}–${B.getDate()}, ${A.getFullYear()}`;
   if(A.getFullYear()===B.getFullYear()) return `${mo(A)} ${A.getDate()} – ${mo(B)} ${B.getDate()}, ${A.getFullYear()}`;
   return `${fmtDate(A)} – ${fmtDate(B)}`;
-}
-function shortDates(a, b){ // compact dates for the contracts table; contracts themselves use showDates
-  const p = x => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(x||''); return m ? {y:m[1], d:`${+m[2]}/${+m[3]}`} : null; };
-  const f = x => `${x.d}/${x.y.slice(2)}`; const A=p(a), B=p(b);
-  if(!A || !B) return A||B ? f(A||B) : '';
-  if(a===b) return f(A);
-  return A.y===B.y ? `${A.d}–${f(B)}` : `${f(A)}–${f(B)}`;
 }
 const fieldDefault = k => { const d = S.settings.defaults || {}; return d[k] != null && d[k] !== '' ? d[k] : FMAP[k]?.def; };
 function resolve(key, c){
@@ -1130,51 +1120,17 @@ function readLogo(file, maxW=640, maxH=260, photo=false){
 }
 
 /* ---------- Modal ---------- */
-const icon = p => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
-const ICON = {up:icon('m5 12 7-7 7 7M12 19V5'), down:icon('M12 5v14M19 12l-7 7-7-7'), x:icon('M18 6 6 18M6 6l12 12'), back:icon('m12 19-7-7 7-7M19 12H5'), go:icon('m9 6 6 6-6 6')};
 function openModal(title, body, foot, wide){
-  if(!$('#modal-root').innerHTML) S.returnFocus = document.activeElement;
-  S.modalDirty = false;
-  $('#modal-root').innerHTML = `<div class="modal-bg" data-act="modal-bg"><div class="modal ${wide?'wide':''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title">${esc(title)}</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">${ICON.x}</button></div><div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:''}</div></div>`;
-  $('.app').inert = true; // keyboard and screen readers stay in the dialog
-  const first = $('#modal-root .modal-body input, #modal-root .modal-body textarea, #modal-root .modal-body button') || $('#modal-root .modal-foot button:not(.left)') || $('#modal-root button'); if(first) first.focus();
+  $('#modal-root').innerHTML = `<div class="modal-bg" data-act="modal-bg"><div class="modal ${wide?'wide':''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title">${esc(title)}</h2><button class="icon-btn" data-act="modal-close" aria-label="Close">✕</button></div><div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:''}</div></div>`;
+  const first = $('#modal-root .modal-body input, #modal-root .modal-body textarea, #modal-root .modal-body button'); if(first) first.focus();
 }
-function closeModal(){
-  const wasOpen = !!$('#modal-root').innerHTML, back = S.returnFocus;
-  $('#modal-root').innerHTML=''; S.modal=null; S.modalDirty=false; S.returnFocus=null; $('.app').inert = false;
-  if(wasOpen && back && back.isConnected) back.focus({preventScroll:true});
-}
-// Close, but ask first if an editor has unsaved changes
-function tryCloseModal(){
-  if(!(S.modal && S.modalDirty)){ closeModal(); return; }
-  if(!$('#discard-bar')){
-    const foot = $('#modal-root .modal-foot'); if(!foot){ closeModal(); return; }
-    foot.style.display = 'none';
-    foot.insertAdjacentHTML('afterend', `<div class="modal-foot" id="discard-bar" role="alert"><span class="left">You have unsaved changes.</span><button class="btn danger" data-act="modal-discard">Discard changes</button><button class="btn primary" data-act="modal-keep">Keep editing</button></div>`);
-  }
-  $('#discard-bar .primary').focus();
-}
-function confirmBox(title, text, yesLabel, fn, noLabel){
-  const del = /^Delete /.test(yesLabel);
-  S.confirmFn=fn; openModal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn" data-act="modal-close">${esc(noLabel || (del ? yesLabel.replace('Delete','Keep') : 'Cancel'))}</button><button class="btn ${del?'danger-fill':'primary'}" data-act="confirm-yes">${esc(yesLabel)}</button>`);
-}
-function withBlanks(c, label, fn){
-  const m = missingList(c); if(!m.length) return fn();
-  const names = m.slice(0,8).map(x=>x.label).join(', ') + (m.length>8 ? `, and ${m.length-8} more` : '');
-  confirmBox(`${m.length} field${m.length>1?'s are':' is'} still blank`, `The file will show ${m.length>1?'these':'this'} in brackets: ${names}.`, label+' anyway', fn, 'Keep editing');
-}
-function askLeaveSettings(){
-  openModal('Save your changes?', `<p style="margin:0">You changed your company settings but haven't saved them yet.</p>`, `<button class="btn danger left" data-act="leave-discard">Discard changes</button><button class="btn" data-act="modal-close">Keep editing</button><button class="btn primary" data-act="leave-save">Save settings</button>`);
-}
-let pressedOn = null;
-document.addEventListener('pointerdown', e=>{ pressedOn = e.target; }, true);
-['input','change'].forEach(ev=>document.addEventListener(ev, e=>{ if(e.target.closest && e.target.closest('#modal-root')) S.modalDirty = true; }, true));
-window.addEventListener('beforeunload', e=>{ if(S.route==='settings' && S.settingsDirty){ e.preventDefault(); e.returnValue=''; } });
+function closeModal(){ $('#modal-root').innerHTML=''; S.modal=null; }
+function confirmBox(title, text, yesLabel, fn){ S.confirmFn=fn; openModal(title, `<p style="margin:0">${esc(text)}</p>`, `<button class="btn" data-act="modal-close">Cancel</button><button class="btn primary" data-act="confirm-yes">${esc(yesLabel)}</button>`); }
 
 /* ---------- Chrome ---------- */
 function renderChrome(){
   const s = S.settings; const name=(s.companyName||'').trim();
-  $('#brand').innerHTML = `<img class="logo logo-light" src="ortiz-and-co-logo.svg" alt="Ortiz&amp;Co."><img class="logo logo-dark" src="ortiz-and-co-logo-reversed.svg" alt="Ortiz&amp;Co."><div class="brand-text"><b>Contract Builder</b><span>${esc(name||'Set up your company')}</span></div>`;
+  $('#brand').innerHTML = (s.logo ? `<img src="${esc(s.logo.src)}" alt="">` : `<div class="brand-mark">${esc((name||'C').slice(0,1).toUpperCase())}</div>`) + `<div class="brand-text"><b>Contract Builder</b><span>${esc(name||'Set up your company')}</span></div>`;
   document.querySelectorAll('[data-nav]').forEach(a=>{ const on = a.dataset.nav===S.route || (S.route==='edit' && a.dataset.nav==='contracts'); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   const map = {connecting:['','Connecting…'], loading:['','Loading library…'], ready:['ok','Shared library synced'], slow:['warn',"Can't reach shared data yet"], none:['bad','Shared library unavailable'], error:['bad','Sync stopped. Reload the page.']};
   const [cls, txt] = map[S.dbState] || map.connecting;
@@ -1185,12 +1141,11 @@ function renderChrome(){
 function route(){
   const h = (location.hash||'').slice(1);
   const prev = S.route, prevId = S.editId;
-  if(prev==='settings' && S.settingsDirty){ if(h==='settings') return; S.leaveTo = h || 'contracts'; location.hash = 'settings'; askLeaveSettings(); return; }
   if(prev==='edit' && S.dirty) flush();
   if(h.startsWith('edit-')){ S.route='edit'; S.editId=h.slice(5); if(prevId!==S.editId || prev!=='edit'){ S.draft=null; S.expanded=new Set(); S.tab='details'; S.remoteNote=false; } }
   else if(h==='library' || h==='settings') { S.route=h; S.editId=null; S.draft=null; }
   else { S.route='contracts'; S.editId=null; S.draft=null; }
-  if(S.route==='settings'){ S.settingsDirty=false; S.pendingLogo=undefined; S.rateQ=''; S.rateOpen=null; }
+  if(S.route==='settings'){ S.settingsDirty=false; S.pendingLogo=undefined; }
   closeModal();
   render();
 }
@@ -1199,7 +1154,7 @@ function render(){
   const v = $('#view');
   if(S.route==='edit') return renderEditor();
   if(S.route==='library') v.innerHTML = libraryHTML();
-  else if(S.route==='settings'){ v.innerHTML = settingsHTML(); syncSettings(); if(S.rateQ) filterRates(); }
+  else if(S.route==='settings') v.innerHTML = settingsHTML();
   else v.innerHTML = contractsHTML();
 }
 function statusBanner(){
@@ -1212,31 +1167,27 @@ function statusBanner(){
 /* ---------- Contracts list ---------- */
 const OWNER_ONLY = ['example-ortiz','master-av'];
 const ownerOnlyHidden = id => OWNER_ONLY.includes(id) && !S.canEditLib;
-const contractKind = c => String(c.templateId||'').startsWith('tpl-av') ? 'av' : (c.templateId==='tpl-event'||c.templateId==='tpl-sow') ? 'expo' : '';
 function contractsHTML(){
-  const every = S.contractOrder.map(id=>({id, c:S.contracts[id]})).filter(x=>x.c && !ownerOnlyHidden(x.id));
-  const type = S.kind || 'all'; const all = every.filter(x => type==='all' || contractKind(x.c)===type);
+  const all = S.contractOrder.map(id=>({id, c:S.contracts[id]})).filter(x=>x.c && !ownerOnlyHidden(x.id));
   const counts = {all:0, draft:0, sent:0, signed:0}; all.forEach(x=>{ const st=x.c.status||'draft'; counts[st]++; if(st!=='signed') counts.all++; });
   const q = S.q.trim().toLowerCase();
   const rows = all.filter(x => (S.filter==='all' ? ((x.c.status||'draft')!=='signed' || !!q) : (x.c.status||'draft')===S.filter) && (!q || [displayTitle(x.c), x.c.fields?.client_name, x.c.fields?.contract_number, x.c.templateName, x.c.fields?.project_name, x.c.fields?.event_name, x.c.fields?.venue].join(' ').toLowerCase().includes(q)));
   const needsSetup = S.dbState==='ready' && !(S.settings.companyName||'').trim();
   const loading = S.dbState==='connecting' || S.dbState==='loading';
-  const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k[0].toUpperCase()+k.slice(1)} <span class="n">${counts[k]}</span></button>`).join('');
-  const types = [['all','All'],['expo','<i class="k-expo"></i>Expo'],['av','<i class="k-av"></i>AV']].map(([k,l])=>`<button type="button" data-act="kind" data-v="${k}" aria-pressed="${type===k}">${l}</button>`).join('');
-  const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${every.length ? 'No contracts match these filters.' : 'No contracts yet. Start one from a template.'}</div>` :
+  const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Active':k==='signed'?'Signed (archive)':k[0].toUpperCase()+k.slice(1)} ${counts[k]}</button>`).join('');
+  const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${all.length ? 'No contracts match that search.' : 'No contracts yet. Start one from a template.'}</div>` :
     `<div class="table-wrap"><table class="table"><thead><tr><th>Contract</th><th>Template</th><th>Agreement no.</th><th>Status</th><th>Last edit</th></tr></thead><tbody>${rows.map(({id,c})=>{
       const by = c.updatedBy && S.names[c.updatedBy] ? ' by '+S.names[c.updatedBy] : '';
-      const kind = contractKind(c) ? 'row-'+contractKind(c) : '';
-      return `<tr class="${kind}" data-act="open" data-id="${esc(id)}"><td><div class="row-title"><a class="row-link" href="#edit-${esc(id)}">${esc(displayTitle(c))}</a> ${c.example?'<span class="pill example">Example</span>':''}</div><div class="row-sub">${esc(c.fields?.event_name ? [shortDates(c.fields.show_start, c.fields.show_end), c.fields.venue].filter(Boolean).join(' · ') : (c.fields?.project_name||c.fields?.client_contact||''))}</div></td><td>${esc(c.templateName||'Custom')}</td><td class="num">${esc(c.fields?.contract_number||'')}</td><td><span class="pill ${esc(c.status||'draft')}">${esc((c.status||'draft')[0].toUpperCase()+(c.status||'draft').slice(1))}</span></td><td class="num">${esc(relTime(c.updatedAt))}${esc(by)}</td></tr>`; }).join('')}</tbody></table></div>`;
+      const kind = String(c.templateId||'').startsWith('tpl-av') ? 'row-av' : (c.templateId==='tpl-event'||c.templateId==='tpl-sow') ? 'row-expo' : '';
+      return `<tr class="${kind}" data-act="open" data-id="${esc(id)}" tabindex="0"><td><div class="row-title">${esc(displayTitle(c))} ${c.example?'<span class="pill example">Example</span>':''}</div><div class="row-sub">${esc(c.fields?.event_name ? [showDates(c.fields.show_start, c.fields.show_end), c.fields.venue].filter(Boolean).join(' · ') : (c.fields?.project_name||c.fields?.client_contact||''))}</div></td><td>${esc(c.templateName||'Custom')}</td><td class="num">${esc(c.fields?.contract_number||'')}</td><td><span class="pill ${esc(c.status||'draft')}">${esc((c.status||'draft')[0].toUpperCase()+(c.status||'draft').slice(1))}</span></td><td class="num">${esc(relTime(c.updatedAt))}${esc(by)}</td></tr>`; }).join('')}</tbody></table></div>`;
   return `<div class="page">${statusBanner()}
     ${needsSetup ? `<div class="banner info"><span>Add your company name, logo and signer once, and every contract fills them in.</span><a class="btn sm" href="#settings">Set up company</a></div>`:''}
     <div class="page-head"><div><h1>Contracts</h1><p>Pick a template, fill in the client, and download a finished PDF or Word file.</p></div>
       <button class="btn primary" data-act="new-contract" ${S.db?'':'disabled'}>New contract</button></div>
-    <div class="stabs" role="group" aria-label="Filter by status">${seg}</div>
-    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search client, event or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="types" role="group" aria-label="Filter by type">${types}</div></div>
+    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search by client, event, project or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="seg" role="group" aria-label="Filter by status">${seg}</div></div>
     <div class="card">${body}</div></div>`;
 }
-function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order??99)-(b[1].order??99) || String(a[1].name).localeCompare(b[1].name)); }
+function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }
 function openNewContract(){
   const tpls = templateList().filter(([id,t])=>!t.hidden);
   const btns = tpls.map(([id,t])=>`<button type="button" data-act="pick-template" data-id="${esc(id)}"><b>${esc(t.name)}</b><span>${esc(t.description||'')}</span><span>${(t.clauseIds||[]).length} clauses</span></button>`).join('');
@@ -1283,13 +1234,13 @@ function renderEditor(){
   S.readOnly = !S.canWrite;
   v.innerHTML = `<div class="editor">
     <div class="ed-head">
-      <a class="btn ghost sm" href="#contracts">${ICON.back} Contracts</a>
+      <a class="btn ghost sm" href="#contracts">← Contracts</a>
       <input class="ed-title" id="ctitle" value="${esc(c.title||'')}" placeholder="${esc(displayTitle({...c, title:''}))}" aria-label="Contract name" ${S.readOnly?'readonly':''}>
       <div class="seg" role="group" aria-label="Status">${['draft','sent','signed'].map(k=>`<button type="button" data-act="status" data-v="${k}" aria-pressed="${(c.status||'draft')===k}" ${S.readOnly?'disabled':''}>${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
       <div class="ed-actions">
         <span class="save-state" id="save-state"></span>
         <button class="btn primary" data-act="pdf">Download PDF</button>
-        <button class="btn" data-act="docx">Download Word</button>
+        <button class="btn" data-act="docx">Word</button>
         <button class="btn" data-act="copy">Copy text</button>
         <button class="btn ghost" data-act="dup" ${S.readOnly?'disabled':''}>Duplicate</button>
         <button class="btn ghost danger" data-act="del" ${S.readOnly?'disabled':''}>Delete</button>
@@ -1299,7 +1250,7 @@ function renderEditor(){
     ${S.readOnly ? `<div class="banner info" style="border-radius:0">You can view and download this contract. Ask the owner for Contributor access to edit it.</div>`:''}
     <div class="ed-body">
       <section class="ed-left" aria-label="Contract details">
-        <div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="details" aria-selected="${S.tab==='details'}">Details</button><button role="tab" data-act="tab" data-v="clauses" aria-selected="${S.tab==='clauses'}" id="tab-clauses">Clauses</button><button role="tab" class="tab-preview" data-act="tab" data-v="preview" aria-selected="${S.tab==='preview'}">Preview</button></div>
+        <div class="tabs" role="tablist"><button role="tab" data-act="tab" data-v="details" aria-selected="${S.tab==='details'}">Details</button><button role="tab" data-act="tab" data-v="clauses" aria-selected="${S.tab==='clauses'}" id="tab-clauses">Clauses</button></div>
         <div class="pane" id="pane"></div>
       </section>
       <section class="ed-right" aria-label="Preview">
@@ -1396,7 +1347,7 @@ function clausesHTML(c){
   const ro = S.readOnly; const lockW = ro || !canReword(); const numbered = c.numbered !== false;
   let n=0;
   const cards = c.clauses.map((x,i)=>{
-    const tools = `${ro?'':`<button class="icon-btn" data-act="cl-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>${ICON.up}</button><button class="icon-btn" data-act="cl-down" data-i="${i}" aria-label="Move down" ${i===c.clauses.length-1?'disabled':''}>${ICON.down}</button>`}`;
+    const tools = `${ro?'':`<button class="icon-btn" data-act="cl-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button><button class="icon-btn" data-act="cl-down" data-i="${i}" aria-label="Move down" ${i===c.clauses.length-1?'disabled':''}>↓</button>`}`;
     if(x.kind==='part'){
       const open = S.expanded.has(i);
       return `<div class="cl-part ${x.on?'':'off'}"><div class="cl-row"><input type="checkbox" id="clon-${i}" data-act-change="cl-toggle" data-i="${i}" ${x.on?'checked':''} ${ro?'disabled':''} aria-label="Include the whole ${esc(x.title)} section" title="Untick to remove this whole section">
@@ -1440,7 +1391,7 @@ function clausesHTML(c){
 }
 function setSave(st){
   S.saveState = st; const el=$('#save-state'); if(!el) return;
-  const t = {saved:'All changes saved', saving:'Saving…', unsaved:'Unsaved changes', error:"Couldn't save. Check your connection, then make any edit to try again."}[st] || '';
+  const t = {saved:'All changes saved', saving:'Saving…', unsaved:'Unsaved changes', error:"Couldn't save. Retrying when you edit."}[st] || '';
   el.textContent = t; el.className = 'save-state'+(st==='error'?' error':'');
 }
 function changed(){ S.dirty = true; setSave('unsaved'); clearTimeout(S.saveT); S.saveT = setTimeout(flush, 700); }
@@ -1491,85 +1442,35 @@ function toggleService(id, on){
 }
 
 /* ---------- Library ---------- */
-const LIB = {tab:'clauses', cat:'', tpl:'', kind:'', fq:''};
-const shortTpl = n => String(n||'').replace(/^Ortiz&Co\.\s*/,'');
-const plainBody = b => String(b||'').replace(TOKEN_RE,(a,k)=>'['+(FMAP[k]?.label||COMPUTED[k]?.label||COMPANY[k]?.label||titleCase(k))+']').replace(/\*\*/g,'');
 function libraryHTML(){
   const can = S.canEditLib;
-  const nC = Object.keys(S.clauses).length; const tpls = templateList(); const tplShown = tpls.filter(([id,t])=>can || !t.hidden); const svcs = serviceList();
-  const fields = [...FIELDS.map(f=>f.key), ...Object.keys(COMPUTED), ...Object.keys(COMPANY)];
-  const tabs = [['clauses','Clauses',nC],['templates','Templates',tplShown.length],['services','Services',svcs.length],['fields','Merge fields',fields.length]];
-  const add = {clauses:['clause-new','New clause'], templates:['tpl-new','New template'], services:['svc-new','New service']}[LIB.tab];
-  const intro = {
-    clauses:`The master wording every new contract starts from. ${can?'Edits here apply to new contracts; existing contracts show a “Library has newer text” flag.':'Only editors can change master clauses. You can still change wording inside your own contracts.'}`,
-    templates:'Each template is a ready-made contract: which clauses it uses, in what order, and what goes around them.',
-    services:'Ticking a service on a contract turns on its clauses.',
-    fields:'Type these in any clause and they fill in from the contract. Click one to copy it. Any new name in double braces becomes a fill-in field automatically.',
-  }[LIB.tab];
-  const body = LIB.tab==='templates' ? libTemplates(tplShown, can) : LIB.tab==='services' ? libServices(svcs, can) : LIB.tab==='fields' ? libFields() : libClauses(can, tpls);
-  return `<div class="page">${statusBanner()}
-    <div class="page-head"><div><h1>Clause library</h1><p class="lib-intro">${intro}</p></div>${can && add ? `<button class="btn primary" data-act="${add[0]}">${add[1]}</button>` : ''}</div>
-    <div class="stabs lib-tabs" role="group" aria-label="Library sections">${tabs.map(([k,l,n])=>`<button type="button" data-act="lib-tab" data-v="${k}" aria-pressed="${LIB.tab===k}">${l} <span class="n">${n}</span></button>`).join('')}</div>
-    ${body}</div>`;
-}
-function libClauses(can, tpls){
-  const usage = {}; tpls.forEach(([tid,t])=>(t.clauseIds||[]).forEach(cid=>(usage[cid]=usage[cid]||[]).push([tid,t.name])));
+  const tpls = templateList();
+  const usage = {}; tpls.forEach(([tid,t])=>(t.clauseIds||[]).forEach(cid=>(usage[cid]=usage[cid]||[]).push(t.name)));
   const q = S.libQ.trim().toLowerCase();
-  const all = Object.entries(S.clauses);
-  if(!all.length) return `<div class="card empty">${S.dbState==='ready' ? 'The library is empty. Add your first clause.' : 'Loading clauses…'}</div>`;
-  const list = all.filter(([id,l])=>(!q || (l.title+' '+l.body+' '+(l.category||'')).toLowerCase().includes(q))
-    && (!LIB.tpl || (LIB.tpl==='none' ? !usage[id] : (usage[id]||[]).some(u=>u[0]===LIB.tpl)))
-    && (!LIB.kind || (LIB.kind==='part' ? l.kind==='part' : LIB.kind==='editable' ? !!l.editable : LIB.kind==='locked' ? (!l.editable && l.kind!=='part') : !!l.starter)));
-  const group = arr => { const o={}; arr.forEach(([id,l])=>(o[l.category||'Other']=o[l.category||'Other']||[]).push([id,l])); return o; };
-  const every = group(all), cats = group(list);
-  const starterCat = k => every[k].every(x=>x[1].starter);
-  const first = k => Math.min(...every[k].map(x=>x[1].order||999));
-  const order = Object.keys(every).sort((a,b)=>(starterCat(a)-starterCat(b)) || first(a)-first(b));
-  if(LIB.cat && !every[LIB.cat]) LIB.cat='';
-  const shown = order.filter(k=>cats[k] && (!LIB.cat || k===LIB.cat));
-  const n = shown.reduce((a,k)=>a+cats[k].length,0); const filtered = !!(q || LIB.tpl || LIB.kind || LIB.cat);
-  const navBtn = (k,l,c) => `<button type="button" data-act="lib-cat" data-v="${esc(k)}" ${LIB.cat===k?'aria-current="true"':''} ${c?'':'class="none"'}><span>${esc(l)}</span><span class="n">${c}</span></button>`;
-  const own = order.filter(k=>!starterCat(k)), starters = order.filter(k=>starterCat(k));
-  const nav = navBtn('','All categories',list.length) + own.map(k=>navBtn(k,k,(cats[k]||[]).length)).join('') + (starters.length ? `<h2 class="side-h">Starter examples</h2>`+starters.map(k=>navBtn(k,k,(cats[k]||[]).length)).join('') : '');
-  const opt = (v,l,cur) => `<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`;
-  const row = ([id,l]) => { const u = usage[id];
-    const tags = `${l.kind==='part'?'<span class="tag">Section heading</span>':''}${l.editable?'<span class="tag strong">Sales can edit</span>':''}${l.starter?'<span class="tag warn">Starter: review or delete</span>':''}`;
-    return `<div class="lrow" data-act="clause-edit" data-id="${esc(id)}"><div class="lrow-main"><button type="button" class="lrow-title" data-act="clause-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(l.title)}">${esc(l.title)}</button>${tags}${l.kind==='part'?'':`<p>${esc(plainBody(l.body))}</p>`}</div><div class="lrow-use" ${u?`title="${esc(u.map(x=>x[1]).join(', '))}"`:''}>${u ? esc(u.map(x=>shortTpl(x[1])).join(', ')) : 'Not in a template'}</div>${ICON.go}</div>`; };
-  let warned = false;
-  const warn = k => { if(warned || !cats[k].some(x=>x[1].starter)) return ''; warned = true; return `<div class="banner warn small">Clauses tagged “Starter” are general examples, not legal advice. Have your attorney review any wording before you use it with clients.</div>`; };
-  const cards = shown.map(k=>`${warn(k)}<section class="card lcat"><h2>${esc(k)} <span class="n">${cats[k].length}</span></h2>${cats[k].sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(row).join('')}</section>`).join('');
-  return `<div class="set lib2"><nav class="set-nav" aria-label="Clause categories">${nav}</nav>
-    <div class="set-main">
-      <div class="lib-tools"><input class="search" id="libq" type="search" placeholder="Search clauses" value="${esc(S.libQ)}" aria-label="Search clauses">
-        <select class="inp only-small" data-lib="cat" aria-label="Category">${opt('','All categories',LIB.cat)}${order.map(k=>opt(k,`${k} (${(cats[k]||[]).length})`,LIB.cat)).join('')}</select>
-        <select class="inp" data-lib="tpl" aria-label="Filter by template">${opt('','All templates',LIB.tpl)}${tpls.map(([id,t])=>opt(id,shortTpl(t.name),LIB.tpl)).join('')}${opt('none','Not in a template',LIB.tpl)}</select>
-        <select class="inp" data-lib="kind" aria-label="Filter by type">${opt('','All types',LIB.kind)}${opt('editable','Sales can edit',LIB.kind)}${opt('locked','Editors only',LIB.kind)}${opt('part','Section headings',LIB.kind)}${opt('starter','Starter examples',LIB.kind)}</select></div>
-      ${filtered ? `<p class="lib-count" role="status">${n} of ${all.length} clauses <button type="button" class="linkish" data-act="lib-clear">Clear filters</button></p>` : ''}
-      ${cards || '<div class="card empty">No clauses match these filters.</div>'}</div></div>`;
+  const list = Object.entries(S.clauses).filter(([id,l])=>!q || (l.title+' '+l.body+' '+(l.category||'')).toLowerCase().includes(q));
+  const cats = {}; list.forEach(([id,l])=>(cats[l.category||'Other']=cats[l.category||'Other']||[]).push([id,l]));
+  const allStarter = k => cats[k].every(x=>x[1].starter);
+  const catOrder = Object.keys(cats).sort((a,b)=>(allStarter(a)-allStarter(b)) || Math.min(...cats[a].map(x=>x[1].order||999)) - Math.min(...cats[b].map(x=>x[1].order||999)));
+  const ltags = l => `${l.kind==='part'?'<span class="tag strong">Section heading</span>':''}${l.editable?'<span class="tag strong">Sales can edit</span>':''}${l.starter?'<span class="tag warn">Starter: review or delete</span>':''}`;
+  const clauseCards = catOrder.map(cat=>`<div class="card cat"><h3>${esc(cat)} · ${cats[cat].length}</h3>${cats[cat].sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,l])=>`<div class="lc"><div class="lc-main"><b>${esc(l.title)}</b>${l.kind==='part'?'':`<p>${esc(String(l.body||'').replace(TOKEN_RE,(a,k)=>'['+(FMAP[k]?.label||COMPUTED[k]?.label||COMPANY[k]?.label||titleCase(k))+']').replace(/\*\*/g,''))}</p>`}<div class="tags">${ltags(l)}${(usage[id]||['Not in a template']).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div></div><button class="btn sm" data-act="clause-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div>`).join('')}</div>`).join('');
+  const svcCards = serviceList().map(([id,sv])=>`<div class="card tpl"><h3>${esc(sv.name)}</h3><p>${esc((sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean).join(', ') || 'No clauses linked')}</p><div class="meta"><span>${(sv.clauseIds||[]).length} clause${(sv.clauseIds||[]).length===1?'':'s'}</span><button class="btn sm" data-act="svc-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
+  const tplCards = tpls.filter(([id,t])=>can || !t.hidden).map(([id,t])=>`<div class="card tpl"><h3>${esc(t.name)}${t.hidden?' <span class="tag warn">Hidden from New contract</span>':''}</h3><p>${esc(t.description||'')}</p><div class="meta"><span>${(t.clauseIds||[]).length} clauses${(t.optional||[]).length?`, ${(t.optional||[]).length} optional`:''}</span><button class="btn sm" data-act="tpl-edit" data-id="${esc(id)}">${can?'Edit':'View'}</button></div></div>`).join('');
+  const tokens = [...FIELDS.map(f=>[f.key,f.label]), ...Object.entries(COMPUTED).map(([k,v])=>[k,v.label+' (auto)']), ...Object.entries(COMPANY).map(([k,v])=>[k,v.label])].map(([k,l])=>`<button type="button" class="token" data-act="copy-token" data-key="${k}" title="${esc(l)}: click to copy">{{${k}}}</button>`).join('');
+  const empty = S.dbState==='ready' && !list.length && !q;
+  return `<div class="page">${statusBanner()}
+    <div class="page-head"><div><h1>Clause library</h1><p>The master wording every new contract starts from. ${can?'Edits here apply to new contracts; existing contracts show a “Library has newer text” flag.':'Only editors can change master clauses. You can still change wording inside your own contracts.'}</p></div>
+      ${can?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="svc-new">New service</button><button class="btn" data-act="tpl-new">New template</button><button class="btn primary" data-act="clause-new">New clause</button></div>`:''}</div>
+    <div class="banner warn small">Clauses tagged “Starter” are general examples I wrote, not legal advice. Have your attorney review any wording before you use it with clients.</div>
+    <div class="lib">
+      <aside class="side"><h2 style="font-size:13px;font-weight:600;color:var(--muted)">TEMPLATES</h2>${tplCards || '<div class="card empty">No templates yet.</div>'}
+        <h2 style="font-size:13px;font-weight:600;color:var(--muted);margin-top:8px">SERVICES</h2><p class="hint" style="margin-top:-6px">Ticking a service on a contract turns on its clauses.</p>${svcCards || '<div class="card empty">No services yet.</div>'}
+        <details class="card"><summary>Merge fields</summary><p class="hint" style="padding:0 14px">Type these in any clause and they fill in from the contract. Click one to copy it. Any new name in double braces becomes a fill-in field automatically.</p><div class="tokens">${tokens}</div></details>
+      </aside>
+      <div style="display:flex;flex-direction:column;gap:12px"><input class="search" id="libq" type="search" placeholder="Search clauses" value="${esc(S.libQ)}" aria-label="Search clauses">${empty?'<div class="card empty">The library is empty. Add your first clause.</div>':clauseCards || '<div class="card empty">No clauses match that search.</div>'}</div>
+    </div></div>`;
 }
-function libTemplates(tpls, can){
-  return `<div class="tcards">${tpls.map(([id,t])=>`<article class="card tcard"><h2>${esc(t.name)}</h2>${t.hidden?'<span class="tag warn">Hidden from New contract</span>':''}<p>${esc(t.description||'')}</p><p class="small muted">${(t.clauseIds||[]).length} clauses${(t.optional||[]).length?`, ${(t.optional||[]).length} optional`:''}</p><div class="tcard-foot"><button class="btn sm" data-act="tpl-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(t.name)}">${can?'Edit':'View'}</button><button class="btn sm ghost" data-act="lib-show" data-id="${esc(id)}">See its clauses</button></div></article>`).join('') || '<div class="card empty">No templates yet.</div>'}</div>`;
-}
-function libServices(svcs, can){
-  return `<div class="tcards">${svcs.map(([id,sv])=>{ const names=(sv.clauseIds||[]).map(cid=>S.clauses[cid]?.title).filter(Boolean);
-    return `<article class="card tcard"><h2>${esc(sv.name)}</h2><p class="small muted">Turns on ${names.length} clause${names.length===1?'':'s'}</p>${names.length?`<ul>${names.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>No clauses linked</p>'}<div class="tcard-foot"><button class="btn sm" data-act="svc-edit" data-id="${esc(id)}" aria-label="${can?'Edit':'View'} ${esc(sv.name)}">${can?'Edit':'View'}</button></div></article>`; }).join('') || '<div class="card empty">No services yet.</div>'}</div>`;
-}
-function libFields(){
-  const q = LIB.fq.trim().toLowerCase();
-  const sets = [...GROUPS.map(([g,l])=>[l, FIELDS.filter(f=>f.group===g).map(f=>[f.key,f.label])]), ['Filled in automatically', Object.entries(COMPUTED).map(([k,v])=>[k,v.label])], ['Company details', Object.entries(COMPANY).map(([k,v])=>[k,v.label])]];
-  const cards = sets.map(([l,fs])=>[l, fs.filter(([k,n])=>!q || (k+' '+n+' '+l).toLowerCase().includes(q))]).filter(x=>x[1].length)
-    .map(([l,fs])=>`<section class="card lcat"><h2>${esc(l)} <span class="n">${fs.length}</span></h2><div class="ftable">${fs.map(([k,n])=>`<button type="button" class="frow" data-act="copy-token" data-key="${k}" title="Click to copy"><span>${esc(n)}</span><code>{{${k}}}</code></button>`).join('')}</div></section>`).join('');
-  return `<input class="search" id="fieldq" type="search" placeholder="Search merge fields" value="${esc(LIB.fq)}" aria-label="Search merge fields">${cards || '<div class="card empty">No merge fields match that search.</div>'}`;
-}
-/* Re-draw the library, keeping focus and starting a new list at its top */
-function libRefresh(sel, toTop){
-  render(); const el = sel && document.querySelector(sel); if(el) el.focus({preventScroll:true});
-  const box = $('.lib2'), m = $('#view'); if(toTop && box){ const y = m.scrollTop + box.getBoundingClientRect().top - m.getBoundingClientRect().top - 12; if(m.scrollTop > y) m.scrollTop = y; }
-}
-document.addEventListener('change', e=>{ const k = e.target.dataset?.lib; if(!k) return; LIB[k] = e.target.value; libRefresh(`[data-lib="${k}"]`, true); });
-document.addEventListener('input', e=>{ if(e.target.id!=='fieldq') return; LIB.fq = e.target.value; const pos = e.target.selectionStart; libRefresh('#fieldq'); try{ $('#fieldq').setSelectionRange(pos,pos); }catch(_){} });
 function openClause(id){
-  const can = S.canEditLib; const l = id ? S.clauses[id] : {title:'', body:'', category:LIB.cat};
+  const can = S.canEditLib; const l = id ? S.clauses[id] : {title:'', body:'', category:''};
   if(!l) return;
   S.modal = {kind:'clause', id};
   const cats = [...new Set(Object.values(S.clauses).map(x=>x.category).filter(Boolean))];
@@ -1653,7 +1554,7 @@ function renderTplList(){
   const M = S.modal; const can=S.canEditLib; const el=$('#t-list'); if(!el) return;
   el.innerHTML = M.ids.map((cid,i)=>`<div class="trow ${S.clauses[cid]?.kind==='part'?'part':''}"><span class="cl-num">${i+1}.</span><span class="t">${esc(S.clauses[cid]?.title||cid)}</span>
     <label><input type="checkbox" data-opt="${esc(cid)}" ${M.optional.has(cid)?'checked':''} ${can?'':'disabled'}> Off by default</label>
-    ${can?`<button class="icon-btn" data-act="tr-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>${ICON.up}</button><button class="icon-btn" data-act="tr-down" data-i="${i}" aria-label="Move down" ${i===M.ids.length-1?'disabled':''}>${ICON.down}</button><button class="icon-btn" data-act="tr-remove" data-i="${i}" aria-label="Remove">${ICON.x}</button>`:''}</div>`).join('') || '<p class="hint">No clauses yet. Add some below.</p>';
+    ${can?`<button class="icon-btn" data-act="tr-up" data-i="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button><button class="icon-btn" data-act="tr-down" data-i="${i}" aria-label="Move down" ${i===M.ids.length-1?'disabled':''}>↓</button><button class="icon-btn" data-act="tr-remove" data-i="${i}" aria-label="Remove">✕</button>`:''}</div>`).join('') || '<p class="hint">No clauses yet. Add some below.</p>';
   const add = $('#t-add'); if(add){ const inT=new Set(M.ids); add.innerHTML = `<option value="">Add a clause…</option>` + Object.entries(S.clauses).filter(([id])=>!inT.has(id)).sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,l])=>`<option value="${esc(id)}">${esc(l.category||'Other')}: ${esc(l.title)}</option>`).join(''); }
 }
 async function saveTemplate(){
@@ -1665,120 +1566,47 @@ async function saveTemplate(){
 }
 
 /* ---------- Settings ---------- */
-const RATE_GROUPS = [
-  ['labor','Labor',['dec_st','team_st','sm_labor_discount','st_window']],
-  ['freight','Material handling & freight',['mh_st','mh_ot','sph_pct','mh_discount','free_weight','shipping_discount','storage_days','fedex_fee']],
-  ['furniture','Furniture & specialty items',['std_furn_discount','custom_furn_discount','specialty_fee','table_price','chair_price','basket_price','stanchion_price']],
-  ['carpet','Carpet, cleaning & drape',['carpet_rate','aisle_carpet_rate','carpet_logo_rate','cleaning_rate','drape_free_ft','drape_3','drape_8','drape_12','drape_16']],
-  ['booths','Booths & lounges',['booth_nsf','lounge_nsf','booth_min','booth_size','booth_pkg','lounge_ratio','extra_lounge']],
-  ['entrance','Registration & entrance',['reg_counters','reg_value','entrance_value','branding_discount']],
-  ['graphics','Graphics',FIELDS.filter(f=>f.key.startsWith('gfx_')).map(f=>f.key)],
-  ['payment','Deposits & payment',['deposit_pct','payment_days','late_fee_pct','balance_due_days','deposit_initial_pct','deposit_second_pct','deposit_second_days','invoice_due_days','dispute_days','escalation_pct']],
-  ['cancel','Cancellation',['cancel_days','cancel_pct_180','cancel_pct_121','cancel_pct_61','cancel_pct_31','cancel_pct_30']],
-  ['deadlines','Deadlines & working hours',['av_change_deadline','artwork_deadline','straight_time_hours','floorplan_revisions']],
-  ['legal','Legal terms',['term_months','termination_days','cure_days','confidentiality_years','governing_state','freight_liability_terms']],
-  ['lists','Proposal lists',FIELDS.filter(f=>f.group==='lists').map(f=>f.key)],
-];
 function settingsHTML(){
   const s = S.settings; const can = S.canEditLib; const ro = can?'':'readonly';
-  const f = (id, label, val, o={}) => `<div class="f ${o.full?'full':''}"><label for="${id}">${label}</label>${o.area?`<textarea class="inp" id="${id}" data-set="${o.key}" rows="3" placeholder="${esc(o.ph||'')}" ${ro}>${esc(val||'')}</textarea>`:`<input class="inp" id="${id}" data-set="${o.key}" value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" ${o.type?`type="${o.type}"`:''} ${ro}>`}${o.hint?`<p class="hint">${o.hint}</p>`:''}</div>`;
+  const f = (id, label, val, o={}) => `<div class="f ${o.full?'full':''}"><label for="${id}">${label}</label>${o.area?`<textarea class="inp" id="${id}" data-set="${o.key}" rows="3" placeholder="${esc(o.ph||'')}" ${ro}>${esc(val||'')}</textarea>`:`<input class="inp" id="${id}" data-set="${o.key}" value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" ${o.type?`type="${o.type}"`:''} ${ro}>`}</div>`;
   const B = brand(); const logo = s.logo; const defs = s.defaults || {};
-  const color = (key, label, val) => `<div class="f"><label for="s-${key}">${label}</label><div class="affix"><input class="inp" type="color" id="s-${key}-pick" data-color-for="s-${key}" value="${esc(val)}" aria-label="Pick the ${label.toLowerCase()}" ${can?'':'disabled'}><input class="inp" id="s-${key}" data-set="${key}" data-hex value="${esc(val)}" ${ro}></div></div>`;
-  // Every field with a default appears once; anything not in a group above lands in "More defaults"
-  const withDef = FIELDS.filter(x=>x.def!=null && ['money','terms','rates','lists'].includes(x.group)); const placed = new Set(RATE_GROUPS.flatMap(g=>g[2]));
-  const rest = withDef.filter(x=>!placed.has(x.key)).map(x=>x.key);
-  const groups = [...RATE_GROUPS, ...(rest.length ? [['more','More defaults',rest]] : [])];
-  const control = (x, label) => {
-    const v = defs[x.key] ?? x.def; const id='d-'+x.key; const aria = label ? `aria-label="${esc(label)}"` : '';
-    return x.type==='textarea' ? `<textarea class="inp" id="${id}" data-def="${x.key}" rows="${x.rows||3}" ${aria} ${ro}>${esc(v)}</textarea>` :
-      x.type==='money' ? `<div class="affix"><span>$</span><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" inputmode="decimal" ${aria} ${ro}></div>` :
-      x.suffix ? `<div class="affix"><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${aria} ${ro}><span>${esc(x.suffix)}</span></div>` :
-      `<input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${aria} ${ro}>`;
-  };
-  const field = x => `<div class="f def-f ${x.full||x.type==='textarea'?'full':''}" data-find="${esc(x.label.toLowerCase())}"><label for="d-${x.key}">${esc(x.label)}</label>${control(x)}</div>`;
-  const gfxTable = keys => {
-    const rows = keys.filter(k=>k.endsWith('_early')).map(k=>[FMAP[k], FMAP[k.replace('_early','_late')]]);
-    return `<table class="gfx"><thead><tr><th scope="col">Item</th><th scope="col">21+ days before set</th><th scope="col">Within 21 days or on-site</th></tr></thead><tbody>${rows.map(([a,b])=>`<tr class="def-f" data-find="${esc(a.label.toLowerCase())}"><th scope="row">${esc(a.label.replace('Graphics: ','').replace(/, 21\+.*$/,''))}</th><td data-l="21+ days">${control(a,a.label)}</td><td data-l="Within 21 days">${control(b,b.label)}</td></tr>`).join('')}</tbody></table>`;
-  };
-  const folds = groups.map(([g,label,keys])=>{
-    const fs = keys.map(k=>FMAP[k]).filter(x=>x && x.def!=null); const id='set-'+g;
-    return `<details class="fold" data-group="${id}" data-name="${esc(label.toLowerCase())}" ${S.openGroups.has(id)?'open':''}><summary><span>${esc(label)}</span><span class="count">${fs.length}</span></summary>${g==='graphics' ? gfxTable(keys) : `<div class="fgrid">${fs.map(field).join('')}</div>`}</details>`;
+  const color = (key, label, val) => `<div class="f"><label for="s-${key}">${label}</label><div class="affix"><input class="inp" type="color" id="s-${key}-pick" data-color-for="s-${key}" value="${esc(val)}" ${can?'':'disabled'} style="width:46px;padding:2px"><input class="inp" id="s-${key}" data-set="${key}" value="${esc(val)}" ${ro}></div></div>`;
+  const defGroups = [['money','Fees & payment'],['terms','Dates & legal terms'],['rates','Rates & pricing'],['lists','Proposal lists']].map(([g,label])=>{
+    const fs = FIELDS.filter(x=>x.group===g && x.def!=null);
+    return `<details class="fold" ${g==='rates'?'open':''}><summary><span>${label}</span><span class="hint">${fs.length} defaults</span></summary><div class="fgrid">${fs.map(x=>{
+      const v = defs[x.key] ?? x.def; const id='d-'+x.key;
+      const input = x.type==='textarea' ? `<textarea class="inp" id="${id}" data-def="${x.key}" rows="${x.rows||3}" ${ro}>${esc(v)}</textarea>` :
+        x.type==='money' ? `<div class="affix"><span>$</span><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" inputmode="decimal" ${ro}></div>` :
+        `<div class="affix"><input class="inp" id="${id}" data-def="${x.key}" value="${esc(v)}" ${ro}>${x.suffix?`<span>${esc(x.suffix)}</span>`:''}</div>`;
+      return `<div class="f ${x.full||x.type==='textarea'?'full':''}"><label for="${id}">${esc(x.label)}</label>${input}</div>`; }).join('')}</div></details>`;
   }).join('');
-  const nav = [['sec-company','Company details'],['sec-look','Contract look'],['sec-numbering','Numbering & wording'],['sec-rates','Default rates & terms']];
-  return `<div class="page set-page">${statusBanner()}
-    <div class="page-head"><div><h1>Company settings</h1><p>Entered once, filled into every contract.</p></div></div>
+  return `<div class="page">${statusBanner()}
+    <div class="page-head"><div><h1>Company settings</h1><p>Entered once, filled into every contract: cover page, letterhead, signature block, and the default rates new contracts start with.</p></div>
+      ${can?`<button class="btn primary" data-act="settings-save">Save settings</button>`:''}</div>
     ${can?'':'<div class="banner info">Only editors can change company settings.</div>'}
-    <div class="set">
-      <nav class="set-nav" aria-label="Settings sections">${nav.map(([id,l],i)=>`<button type="button" data-act="jump" data-v="${id}" ${i===0?'aria-current="true"':''}>${esc(l)}</button>`).join('')}</nav>
-      <div class="set-main">
-        <section class="card set-sec" id="sec-company" aria-labelledby="h-company"><h2 id="h-company">Company details</h2>
-          <p class="set-intro">Used on the cover, letterhead and signature block of every contract, including drafts. Download a final copy of any signed contract before changing these.</p>
-          <div class="fgrid">
-            ${f('s-name','Legal company name', s.companyName, {key:'companyName', ph:'Your Company LLC'})}
-            ${f('s-brand','Brand name', s.brandName, {key:'brandName', ph:'Short name clients know you by', hint:'Shown on the cover, letters and footer.'})}
-            ${f('s-addr','Address', s.companyAddress, {key:'companyAddress', full:true, area:true, ph:'Street\nCity, State ZIP'})}
-            ${f('s-email','Email for notices', s.companyEmail, {key:'companyEmail', full:true, ph:'contracts@yourcompany.com'})}
-            ${f('s-signer','Who signs for you', s.signerName, {key:'signerName', ph:'Full name'})}
-            ${f('s-title','Their title', s.signerTitle, {key:'signerTitle', ph:'President'})}
-          </div></section>
-        <section class="card set-sec" id="sec-look" aria-labelledby="h-look"><h2 id="h-look">Contract look</h2>
-          <p class="set-intro">The logo, colors and typeface on your contracts. The sample updates as you make changes.</p>
-          <div class="look"><div class="fgrid">
-            <div class="f full"><span class="lbl">Logo</span><div class="logo-drop">${logo?`<img src="${esc(logo.src)}" alt="Company logo" id="set-logo-img">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${can?`<label class="btn sm file-label">${logo?'Replace':'Upload logo'}<input type="file" accept="image/*" class="sr" id="company-logo-input"></label>${logo?'<button class="btn sm ghost" data-act="logo-remove">Remove</button>':''}`:''}</div></div><p class="hint">PNG with a transparent background looks best.</p></div>
-            ${color('brandColor','Heading color', B.color)}${color('accentColor','Accent color', B.accent)}
-            ${can?`<div class="f full"><button type="button" class="btn sm" data-act="brand-colors" style="align-self:flex-start">Use Ortiz&amp;Co. brand colors</button></div>`:''}
-            <div class="f full"><label for="s-font">Document typeface</label><select class="inp" id="s-font" data-set="docFont" ${can?'':'disabled'}><option value="sans" ${B.serif?'':'selected'}>Clean sans-serif (Calibri in Word)</option><option value="serif" ${B.serif?'selected':''}>Classic serif (Times in Word)</option></select></div>
-          </div>
-          <div class="look-prev"><span class="lbl">Sample</span><div class="sheets" id="set-preview"></div></div></div></section>
-        <section class="card set-sec" id="sec-numbering" aria-labelledby="h-numbering"><h2 id="h-numbering">Numbering & wording</h2>
-          <div class="fgrid">
-            ${f('s-prefix','Agreement number prefix', s.numberPrefix, {key:'numberPrefix', ph:'OC'})}
-            <div class="f"><span class="lbl">Next number looks like</span><div class="next-num" id="num-preview">${esc(nextNumber())}</div></div>
-          </div>
-          <label class="lock"><input type="checkbox" data-set-check="lockWording" ${s.lockWording===false?'':'checked'} ${can?'':'disabled'}><span><b>Lock approved wording</b><span class="hint">Sales can pick which clauses go into a contract and fill in the fields, but can't reword legal clauses. Clauses marked “Sales can edit” stay editable.</span></span></label></section>
-        <section class="card set-sec" id="sec-rates" aria-labelledby="h-rates"><h2 id="h-rates">Default rates & terms</h2>
-          <p class="set-intro">Every new contract starts with these. Contracts already drafted keep their own numbers.</p>
-          <input class="search" id="rateq" type="search" placeholder="Find a rate or term" value="${esc(S.rateQ||'')}" aria-label="Find a rate or term">
-          <div class="folds">${folds}<p class="hint" id="rate-none" hidden>No rates or terms match that search.</p></div></section>
-        ${can?`<div class="savebar" id="savebar"><span id="save-msg" role="status"></span><button class="btn ghost" data-act="settings-discard">Discard</button><button class="btn primary" data-act="settings-save">Save settings</button></div>`:''}
+    <div class="settings">
+      <div class="card"><fieldset><legend>Your company</legend><div class="fgrid">
+        <div class="f full"><label>Logo</label><div class="logo-drop">${logo?`<img src="${esc(logo.src)}" alt="Company logo" id="set-logo-img">`:'<div class="ph">Logo</div>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${can?`<label class="btn sm file-label">${logo?'Replace':'Upload logo'}<input type="file" accept="image/*" class="sr" id="company-logo-input"></label>${logo?'<button class="btn sm ghost" data-act="logo-remove">Remove</button>':''}`:''}</div><span class="hint">PNG with a transparent background looks best.</span></div></div>
+        ${f('s-name','Legal company name', s.companyName, {key:'companyName', full:true, ph:'Your Company LLC'})}
+        ${f('s-brand','Brand name (cover, letters, footer)', s.brandName, {key:'brandName', full:true, ph:'Short name clients know you by'})}
+        ${f('s-addr','Address', s.companyAddress, {key:'companyAddress', full:true, area:true, ph:'Street\nCity, State ZIP'})}
+        ${f('s-email','Email for notices', s.companyEmail, {key:'companyEmail', full:true, ph:'contracts@yourcompany.com'})}
+        ${f('s-signer','Who signs for you', s.signerName, {key:'signerName', ph:'Full name'})}
+        ${f('s-title','Their title', s.signerTitle, {key:'signerTitle', ph:'President'})}
+      </div></fieldset>
+      <fieldset style="margin-top:18px"><legend>Brand</legend><div class="fgrid">
+        ${color('brandColor','Heading color', B.color)}${color('accentColor','Accent color', B.accent)}
+        <div class="f full"><label for="s-font">Document typeface</label><select class="inp" id="s-font" data-set="docFont" ${can?'':'disabled'}><option value="sans" ${B.serif?'':'selected'}>Clean sans-serif (Calibri in Word)</option><option value="serif" ${B.serif?'selected':''}>Classic serif (Times in Word)</option></select></div>
+      </div></fieldset></div>
+      <div class="card"><fieldset><legend>Numbering & wording</legend><div class="fgrid">
+        ${f('s-prefix','Agreement number prefix', s.numberPrefix, {key:'numberPrefix', ph:'OC'})}
+        <div class="f"><label>Next number looks like</label><div class="inp" style="background:var(--surface-2);font-variant-numeric:tabular-nums" id="num-preview">${esc(nextNumber())}</div></div>
       </div>
+      <label class="checks" style="margin-top:12px"><span style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-set-check="lockWording" ${s.lockWording===false?'':'checked'} ${can?'':'disabled'} style="margin-top:3px"> <span><b>Lock approved wording.</b> Sales can pick which clauses go into a contract and fill in the fields, but can't reword legal clauses. Clauses marked “Sales can edit” stay editable.</span></span></label></fieldset>
+      <fieldset style="margin-top:18px"><legend>Default rates & terms for new contracts</legend><p class="hint" style="margin:-4px 0 10px">Update these once a year and every new contract picks them up. Contracts already drafted keep their own numbers.</p>${defGroups}</fieldset>
+      <p class="hint" style="margin-top:14px">Changing company details updates the cover, letterhead and signature block on every contract, including drafts. Download a final copy of any signed contract before changing them.</p></div>
     </div></div>`;
 }
-/* Keeps the save bar, color pickers and sample in step with what is typed */
-function syncSettings(){
-  if(S.route!=='settings') return;
-  const bar = $('#savebar');
-  if(bar){ bar.classList.toggle('dirty', S.settingsDirty); $('#save-msg').textContent = S.settingsDirty ? 'You have unsaved changes.' : 'All changes saved'; bar.querySelectorAll('button').forEach(b=>{ b.disabled = !S.settingsDirty; }); }
-  const val = k => { const el = document.querySelector(`[data-set="${k}"]`); return el ? el.value.trim() : ''; };
-  document.querySelectorAll('[data-hex]').forEach(el=>{ const ok = /^#?[0-9a-f]{6}$/i.test(el.value.trim()); el.setAttribute('aria-invalid', String(!ok)); const p = $('#'+el.id+'-pick'); if(ok && p) p.value = '#'+el.value.trim().replace('#','').toLowerCase(); });
-  const box = $('#set-preview'); if(!box) return;
-  const hex = (v, d) => /^#?[0-9a-f]{6}$/i.test(v) ? '#'+v.replace('#','') : d;
-  box.style.setProperty('--brand', hex(val('brandColor'),'#24467A')); box.style.setProperty('--brand-2', hex(val('accentColor'),'#FFE309'));
-  box.style.setProperty('--font-doc', val('docFont')==='serif' ? '"Source Serif 4", Georgia, serif' : 'Carlito, Calibri, "Segoe UI", Arial, sans-serif');
-  const logo = S.pendingLogo !== undefined ? S.pendingLogo : S.settings.logo;
-  const html = `<article class="paper mini">${letterheadHTML({company:{name:val('companyName'), address:val('companyAddress'), email:val('companyEmail'), logo}})}<h2 class="part">Section heading</h2><p>Contract text looks like this. ${esc(val('brandName')||val('companyName')||'Your company')} appears on the cover, letters and footer.</p><div class="mini-sig"><b>${esc(val('signerName')||'Signer name')}</b><br>${esc(val('signerTitle')||'Title')}</div></article>`;
-  if(box.dataset.html !== html){ box.innerHTML = html; box.dataset.html = html; }
-}
-function filterRates(){
-  const q = (S.rateQ||'').trim().toLowerCase(); const folds = [...document.querySelectorAll('#sec-rates details.fold')]; if(!folds.length) return;
-  if(q && !S.rateOpen) S.rateOpen = new Set(folds.filter(d=>d.open).map(d=>d.dataset.group));
-  let any = false;
-  folds.forEach(d=>{
-    const whole = q && d.dataset.name.includes(q); let hits = 0;
-    d.querySelectorAll('.def-f').forEach(x=>{ const hit = !q || whole || x.dataset.find.includes(q); x.hidden = !hit; if(hit) hits++; });
-    d.hidden = !hits; if(hits) any = true;
-    if(q) d.open = hits>0; else if(S.rateOpen) d.open = S.rateOpen.has(d.dataset.group);
-  });
-  if(!q) S.rateOpen = null;
-  $('#rate-none').hidden = any;
-}
-document.addEventListener('scroll', e=>{
-  if(S.route!=='settings' || e.target.id!=='view') return;
-  const top = e.target.getBoundingClientRect().top; const secs = [...document.querySelectorAll('.set-sec')]; if(!secs.length) return;
-  const atEnd = e.target.scrollTop + e.target.clientHeight >= e.target.scrollHeight - 4;
-  const cur = atEnd ? secs[secs.length-1] : (secs.filter(x=>x.getBoundingClientRect().top - top < 140).pop() || secs[0]);
-  document.querySelectorAll('.set-nav button').forEach(b=>{ if(b.dataset.v===cur.id) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current'); });
-}, true);
 async function saveSettings(){
   const data = {...S.settings};
   document.querySelectorAll('[data-set]').forEach(el=>{ data[el.dataset.set] = el.value; });
@@ -1794,14 +1622,10 @@ document.addEventListener('click', async e => {
   const act = t.dataset.act; const i = t.dataset.i;
   const c = S.draft;
   switch(act){
-    case 'modal-bg': if(e.target===t && pressedOn===t) tryCloseModal(); return;
-    case 'modal-close': tryCloseModal(); return;
-    case 'modal-discard': closeModal(); return;
-    case 'modal-keep': { const bar=$('#discard-bar'); if(bar){ bar.previousElementSibling.style.display=''; bar.remove(); } const f=$('#modal-root .modal-body input, #modal-root .modal-body textarea'); if(f) f.focus(); return; }
-    case 'leave-discard': S.settingsDirty=false; S.pendingLogo=undefined; closeModal(); location.hash=S.leaveTo; return;
-    case 'leave-save': closeModal(); await saveSettings(); if(!S.settingsDirty) location.hash=S.leaveTo; return;
+    case 'modal-bg': if(e.target===t) closeModal(); return;
+    case 'modal-close': closeModal(); return;
     case 'confirm-yes': { const fn=S.confirmFn; closeModal(); if(fn) fn(); return; }
-    case 'filter': case 'kind': S[act]=t.dataset.v; render(); $(`[data-act="${act}"][data-v="${t.dataset.v}"]`)?.focus(); return;
+    case 'filter': S.filter=t.dataset.v; render(); return;
     case 'open': location.hash = 'edit-'+t.dataset.id; return;
     case 'new-contract': openNewContract(); return;
     case 'pick-template': t.disabled=true; createContract(t.dataset.id); return;
@@ -1810,9 +1634,9 @@ document.addEventListener('click', async e => {
     case 'goto': gotoField(t.dataset.key); return;
     case 'pdf': {
       if(!window.jspdf){ toast("The PDF tool didn't load. Check your connection and reload the page."); return; }
-      await withBlanks(c, 'Download PDF', async ()=>{ try{ const buf = buildPdf(c); await saveFile(fileBase(c)+'.pdf', buf); }catch(err){ console.error(err); toast("Couldn't build the PDF. Try Word instead."); } });
+      try{ const buf = buildPdf(c); await saveFile(fileBase(c)+'.pdf', buf); }catch(err){ console.error(err); toast("Couldn't build the PDF. Try Word instead."); }
       return; }
-    case 'docx': { await withBlanks(c, 'Download Word', async ()=>{ try{ const bytes = buildDocx(c); await saveFile(fileBase(c)+'.docx', bytes); }catch(err){ console.error(err); toast("Couldn't build the Word file."); } }); return; }
+    case 'docx': { try{ const bytes = buildDocx(c); await saveFile(fileBase(c)+'.docx', bytes); }catch(err){ console.error(err); toast("Couldn't build the Word file."); } return; }
     case 'copy': { try{ await navigator.clipboard.writeText(plainText(c)); toast('Contract text copied'); }catch(err){ toast("Your browser blocked copying. Use Download instead."); } return; }
     case 'dup': await flush(); createContract(null, S.draft); return;
     case 'del': confirmBox('Delete this contract?', `“${displayTitle(c)}” will be removed for everyone on your team. This can't be undone.`, 'Delete contract', async ()=>{ const id=S.editId; clearTimeout(S.saveT); S.dirty=false; try{ await S.db.doc('contracts/'+id).delete(); delete S.contracts[id]; S.contractOrder=S.contractOrder.filter(x=>x!==id); location.hash='contracts'; toast('Contract deleted'); }catch(err){ toast("Couldn't delete it. You may not have permission."); } }); return;
@@ -1827,10 +1651,6 @@ document.addEventListener('click', async e => {
     case 'cl-latest': { const x=c.clauses[+i]; const lib=S.clauses[x.id]; if(lib){ x.title=lib.title; x.body=lib.body; x.libTitle=lib.title; x.libBody=lib.body; c.fields=c.fields||{}; String(lib.title+' '+(lib.body||'')).replace(TOKEN_RE,(m,k)=>{ if(c.fields[k]==null){ const d=fieldDefault(k); if(d!=null && d!=='') c.fields[k]=String(d); } return m; }); } renderPane(); renderPreview(); changed(); return; }
     case 'cl-remove': c.clauses.splice(+i,1); S.expanded=new Set(); renderPane(); renderPreview(); changed(); return;
     case 'cl-add-custom': { c.clauses.push({id:uid('x-'), title:'New clause', body:'', libTitle:'', libBody:'', on:true}); S.expanded.add(c.clauses.length-1); renderPane(); renderPreview(); changed(); const tb=document.getElementById('clt-'+(c.clauses.length-1)); if(tb){ tb.focus(); tb.select(); } return; }
-    case 'lib-tab': LIB.tab=t.dataset.v; libRefresh(`[data-act="lib-tab"][data-v="${LIB.tab}"]`); return;
-    case 'lib-cat': LIB.cat=t.dataset.v; libRefresh(`[data-act="lib-cat"][data-v="${CSS.escape(LIB.cat)}"]`, true); return;
-    case 'lib-clear': LIB.cat=LIB.tpl=LIB.kind=''; S.libQ=''; libRefresh('#libq'); return;
-    case 'lib-show': Object.assign(LIB, {tab:'clauses', cat:'', kind:'', tpl:t.dataset.id}); S.libQ=''; libRefresh('[data-lib="tpl"]'); $('#view').scrollTop=0; return;
     case 'clause-new': openClause(null); return;
     case 'clause-edit': openClause(t.dataset.id); return;
     case 'clause-save': t.disabled=true; await saveClause(); t.disabled=false; return;
@@ -1843,18 +1663,15 @@ document.addEventListener('click', async e => {
     case 'tpl-edit': openTemplate(t.dataset.id); return;
     case 'tpl-save': t.disabled=true; await saveTemplate(); t.disabled=false; return;
     case 'tpl-delete': { const id=S.modal.id; confirmBox('Delete this template?', 'People can no longer start new contracts from it. Existing contracts are not affected.', 'Delete template', async ()=>{ if(await libWrite(()=>S.db.doc('templates/'+id).delete())) toast('Template deleted'); }); return; }
-    case 'tr-up': case 'tr-down': { S.modalDirty=true; const M=S.modal, a=+i, b=act==='tr-up'?a-1:a+1; [M.ids[a],M.ids[b]]=[M.ids[b],M.ids[a]]; renderTplList(); return; }
-    case 'tr-remove': S.modalDirty=true; S.modal.ids.splice(+i,1); renderTplList(); return;
+    case 'tr-up': case 'tr-down': { const M=S.modal, a=+i, b=act==='tr-up'?a-1:a+1; [M.ids[a],M.ids[b]]=[M.ids[b],M.ids[a]]; renderTplList(); return; }
+    case 'tr-remove': S.modal.ids.splice(+i,1); renderTplList(); return;
     case 'copy-token': try{ await navigator.clipboard.writeText('{{'+t.dataset.key+'}}'); toast('Copied {{'+t.dataset.key+'}}'); }catch(err){ toast('Type {{'+t.dataset.key+'}} into any clause.'); } return;
-    case 'settings-save': t.disabled=true; await saveSettings(); t.disabled=false; syncSettings(); return;
-    case 'settings-discard': confirmBox('Discard your changes?', 'Company settings go back to the last saved version.', 'Discard changes', ()=>{ S.settingsDirty=false; S.pendingLogo=undefined; render(); }, 'Keep editing'); return;
-    case 'brand-colors': [['s-brandColor','#000000'],['s-accentColor','#FFDF6C']].forEach(([id,v])=>{ const el=document.getElementById(id); if(el) el.value=v; }); S.settingsDirty=true; syncSettings(); return;
-    case 'jump': { const el=document.getElementById(t.dataset.v); if(el) el.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
-    case 'logo-remove': S.pendingLogo=null; S.settingsDirty=true; { const d=t.closest('.logo-drop'); d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Logo'})); t.remove(); } toast('Logo will be removed when you save'); syncSettings(); return;
+    case 'settings-save': t.disabled=true; await saveSettings(); t.disabled=false; return;
+    case 'logo-remove': S.pendingLogo=null; S.settingsDirty=true; { const d=t.closest('.logo-drop'); d.querySelector('img')?.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'Logo'})); t.remove(); } toast('Logo will be removed when you save'); return;
   }
 });
 document.addEventListener('keydown', e => {
-  if(e.key==='Escape' && $('#modal-root').innerHTML) tryCloseModal();
+  if(e.key==='Escape' && $('#modal-root').innerHTML) closeModal();
   if((e.key==='Enter'||e.key===' ') && e.target.matches('[data-act="open"], .mf.miss')){ e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
@@ -1874,7 +1691,6 @@ document.addEventListener('input', e => {
   if(el.dataset.special){ c[el.dataset.special]=el.value; renderPreview(); changed(); return; }
   if(el.dataset.docTitle!=null){ c.docTitle=el.value; renderPreview(); changed(); return; }
 });
-document.addEventListener('input', e=>{ if(S.route!=='settings') return; if(e.target.id==='rateq'){ S.rateQ=e.target.value; filterRates(); return; } syncSettings(); });
 document.addEventListener('change', async e => {
   const el = e.target; const c = S.draft;
   if(el.id==='hl'){ S.hl=el.checked; $('#paper').classList.toggle('hl', S.hl); return; }
@@ -1888,7 +1704,7 @@ document.addEventListener('change', async e => {
   if(el.id==='t-add'){ if(el.value){ S.modal.ids.push(el.value); renderTplList(); } return; }
   if(el.id==='company-logo-input'){
     try{ const logo = await readLogo(el.files[0], 640, 260); S.pendingLogo = logo; S.settingsDirty=true;
-      const d = el.closest('.logo-drop'); const cur = d.querySelector('img, .ph'); const img = Object.assign(document.createElement('img'), {src:logo.src, alt:'Company logo'}); cur.replaceWith(img); syncSettings();
+      const d = el.closest('.logo-drop'); const cur = d.querySelector('img, .ph'); const img = Object.assign(document.createElement('img'), {src:logo.src, alt:'Company logo'}); cur.replaceWith(img);
       toast('Logo ready. Click Save settings to apply it.'); }
     catch(err){ toast(err.message); }
     el.value=''; return;
@@ -1922,7 +1738,7 @@ function onData(kind){
   }
   renderChrome();
   if(S.route==='contracts') return render();
-  if(S.route==='library'){ const a=document.activeElement; if(a && (a.id==='libq' || a.id==='fieldq')) return; return render(); }
+  if(S.route==='library'){ const a=document.activeElement; if(a && a.id==='libq') return; return render(); }
   if(S.route==='settings'){ if(!S.settingsDirty) render(); return; }
   if(S.route==='edit'){
     if(!S.draft) return renderEditor();

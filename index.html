@@ -349,6 +349,7 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 
+<script src="cloud.js"></script>
 <script src="jspdf.umd.min.js"></script>
 <script>
 (function(){
@@ -1087,10 +1088,10 @@ function buildDocx(c){
 async function saveFile(filename, data){
   if(S.dl){
     try{ const r = await S.dl.save({filename, data}); if(r && r.status==='saved') toast('Saved '+filename); }
-    catch(e){ const code=e&&e.code; if(code==='declined') return; if(code==='rate_limited') toast('A download prompt is already open.'); else toast("Couldn't save the file here. Open this page on claude.ai and try again."); }
+    catch(e){ const code=e&&e.code; if(code==='declined') return; if(code==='rate_limited') toast('A download prompt is already open.'); else toast("Couldn't save the file here. Try again."); }
     return;
   }
-  try{ const url=URL.createObjectURL(new Blob([data])); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 5000); toast('Download started. If nothing appears, open this page on claude.ai.'); }
+  try{ const url=URL.createObjectURL(new Blob([data])); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 5000); toast('Download started.'); }
   catch(e){ toast("Downloads aren't available in this view."); }
 }
 function cleanName(s){ return String(s||'').replace(/&/g,' and ').replace(/[^A-Za-z0-9 .,_-]+/g,' ').replace(/\s+/g,' ').trim().replace(/^[.\s]+|[.\s]+$/g,''); }
@@ -1158,7 +1159,7 @@ function render(){
   else v.innerHTML = contractsHTML();
 }
 function statusBanner(){
-  if(S.dbState==='none') return `<div class="banner bad">The shared clause library needs you signed in to claude.ai. Open this page from your Claude account to load templates and save contracts.</div>`;
+  if(S.dbState==='none') return `<div class="banner bad">The shared clause library needs you signed in. Reload the page to sign in.</div>`;
   if(S.dbState==='slow') return `<div class="banner warn">The shared library is taking a while to load. Check your connection; this page will update when it arrives.</div>`;
   if(S.dbState==='error') return `<div class="banner bad">Syncing stopped. Reload the page to reconnect.</div>`;
   return '';

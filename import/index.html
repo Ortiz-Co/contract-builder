@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Contract Builder data</title>
+<style>body{font:16px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:40px 20px;color:#18202d}h1{font-size:26px;margin:16px 0 8px}h2{font-size:18px;margin:32px 0 6px}p{margin:0 0 12px}a{color:#24467a}.card{border:1px solid #d8dce3;border-radius:8px;padding:20px;margin-top:20px}button,.btn{font:inherit;font-weight:600;border:1px solid #24467a;background:#24467a;color:#fff;border-radius:6px;padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.5;cursor:not-allowed}label{display:flex;gap:8px;align-items:flex-start;margin:14px 0}input[type=checkbox]{width:18px;height:18px;margin-top:3px}#out{margin-top:14px;font-weight:600}</style></head>
+<body><a href="/">Back to Contract Builder</a><h1>Data</h1><p>Only administrators can use this page.</p>
+<div class="card"><h2 style="margin-top:0">Bring data in</h2><p>Choose the data file exported from Contract Builder.</p>
+<input type="file" id="file" accept="application/json,.json" aria-label="Data file"><p id="what" style="margin-top:12px"></p>
+<label><input type="checkbox" id="replace"> <span>Replace anything that is already here with the version in the file. Leave this off to only add what is missing.</span></label>
+<button id="go" disabled>Import</button><div id="out" role="status"></div></div>
+<div class="card"><h2 style="margin-top:0">Back up</h2><p>Download everything: contracts, clauses, templates, services and settings. The file holds client details, so keep it somewhere private.</p><a class="btn" href="/api/import" download>Download a backup</a></div>
+<script>
+let D=null; const $=id=>document.getElementById(id);
+$('file').onchange=async e=>{ D=null; $('go').disabled=true; $('out').textContent=''; try{ const j=JSON.parse(await e.target.files[0].text()); if(j.format!=='contract-builder-data'||!Array.isArray(j.docs)) throw 0; D=j; const n={}; j.docs.forEach(d=>{ const c=d.path.split('/')[0]; n[c]=(n[c]||0)+1; }); $('what').textContent='In this file: '+Object.entries(n).map(([k,v])=>v+' '+(k==='settings'?'company settings':k)).join(', ')+'.'; $('go').disabled=false; }catch(_){ $('what').textContent='That is not a Contract Builder data file.'; } };
+$('go').onclick=async()=>{ $('go').disabled=true; let added=0,kept=0; try{
+  const send=async b=>{ const r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); if(!r.ok) throw r.status; const j=await r.json(); added+=j.added; kept+=j.kept; };
+  await send({docs:[],people:D.people||[]}); let batch=[],size=0; const replace=$('replace').checked;
+  for(const d of D.docs){ const s=JSON.stringify(d).length; if(batch.length&&(size+s>1500000||batch.length>=100)){ await send({docs:batch,replace}); batch=[]; size=0; $('out').textContent='Imported '+added+' so far…'; } batch.push({path:d.path,data:d.data}); size+=s; }
+  if(batch.length) await send({docs:batch,replace});
+  $('out').textContent='Done. '+added+' added'+(kept?', '+kept+' already here and left alone':'')+'.'; }
+  catch(e){ $('out').textContent= e===403?'Only administrators can import data.':e===401?'Your sign-in has expired. Reload the page.':'The import stopped after '+added+' items. Try again; anything already added is safe.'; $('go').disabled=false; } };
+</script></body></html>

@@ -1221,7 +1221,7 @@ function contractsHTML(){
   const rows = all.filter(x => (S.filter==='all' ? ((x.c.status||'draft')!=='signed' || !!q) : (x.c.status||'draft')===S.filter) && (!q || [displayTitle(x.c), x.c.fields?.client_name, x.c.fields?.contract_number, x.c.templateName, x.c.fields?.project_name, x.c.fields?.event_name, x.c.fields?.venue].join(' ').toLowerCase().includes(q)));
   const needsSetup = S.dbState==='ready' && !(S.settings.companyName||'').trim();
   const loading = S.dbState==='connecting' || S.dbState==='loading';
-  const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k==='signed'?'Signed (archive)':k[0].toUpperCase()+k.slice(1)} ${counts[k]}</button>`).join('');
+  const seg = ['all','draft','sent','signed'].map(k=>`<button type="button" data-act="filter" data-v="${k}" aria-pressed="${S.filter===k}">${k==='all'?'Open':k[0].toUpperCase()+k.slice(1)} <span class="n">${counts[k]}</span></button>`).join('');
   const types = [['all','All'],['expo','<i class="k-expo"></i>Expo'],['av','<i class="k-av"></i>AV']].map(([k,l])=>`<button type="button" data-act="kind" data-v="${k}" aria-pressed="${type===k}">${l}</button>`).join('');
   const body = loading ? `<div class="empty">Loading contracts…</div>` : !rows.length ? `<div class="empty">${every.length ? 'No contracts match these filters.' : 'No contracts yet. Start one from a template.'}</div>` :
     `<div class="table-wrap"><table class="table"><thead><tr><th>Contract</th><th>Template</th><th>Agreement no.</th><th>Status</th><th>Last edit</th></tr></thead><tbody>${rows.map(({id,c})=>{
@@ -1232,7 +1232,8 @@ function contractsHTML(){
     ${needsSetup ? `<div class="banner info"><span>Add your company name, logo and signer once, and every contract fills them in.</span><a class="btn sm" href="#settings">Set up company</a></div>`:''}
     <div class="page-head"><div><h1>Contracts</h1><p>Pick a template, fill in the client, and download a finished PDF or Word file.</p></div>
       <button class="btn primary" data-act="new-contract" ${S.db?'':'disabled'}>New contract</button></div>
-    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search by client, event, project or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="seg types" role="group" aria-label="Filter by type">${types}</div><div class="seg" role="group" aria-label="Filter by status">${seg}</div></div>
+    <div class="stabs" role="group" aria-label="Filter by status">${seg}</div>
+    <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search client, event or number" value="${esc(S.q)}" aria-label="Search contracts"><div class="types" role="group" aria-label="Filter by type">${types}</div></div>
     <div class="card">${body}</div></div>`;
 }
 function templateList(){ return Object.entries(S.templates).sort((a,b)=>(a[1].order||99)-(b[1].order||99) || String(a[1].name).localeCompare(b[1].name)); }

@@ -38,6 +38,7 @@ Anyone who can sign in to the organization's Microsoft 365 can create, edit and 
 | `lib/` | Sessions, database and permission rules |
 | `import/` | The Data page |
 
+- The site is always light, whatever the device is set to. There are no dark styles.
 - Never commit a data file or backup: they hold client details. `.gitignore` skips the usual names.
 - The references in `index.html` are placeholders. The real ones arrive with the data file, in Company settings.
 - Earlier versions of library items and settings, and anything deleted, are kept in the `doc_history` table.

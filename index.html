@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <title>Contract Builder</title>
 <link href="fonts.css" rel="stylesheet">
 <style>
@@ -338,6 +339,8 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 .brand .oc-logo{height:28px;width:auto;max-width:none;display:block;flex:none}
 .oc-home{display:flex;align-items:center;gap:16px;color:inherit;text-decoration:none;border-radius:4px}
 .oc-rule{flex:none;width:2px;height:34px;background:var(--oc-dot)}
+/* trims the title to the height of its capitals, so it centers on the logo in any font */
+.oc-title{text-box:trim-both cap alphabetic}
 .oc-title{font-family:var(--font-head);font-size:28px;line-height:1;font-weight:500;letter-spacing:-.01em;white-space:nowrap;color:var(--ink)}
 .oc-title::after{content:"";display:inline-block;width:.18em;height:.18em;border-radius:50%;background:var(--oc-dot);margin-left:.07em}
 .topbar{padding:12px 20px}
@@ -346,7 +349,95 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 .nav a{background:var(--oc-dot);color:#000;font-weight:600;border-radius:6px;padding:7px 14px}
 .nav a:hover{background:#ffeba6;color:#000}
 .nav a[aria-current="page"]{background:var(--ink);color:var(--surface)}
-@media (max-width:640px){.brand .oc-logo{height:22px}.oc-rule{height:28px}.oc-title{font-size:22px}}
+/* ---------- Smaller screens ---------- */
+/* the cover preview grows with its content instead of cutting it off */
+.paper.cover{overflow:clip}
+.cv-prep{padding-top:28px}
+.ed-left,.ed-right,.paper{min-width:0}
+.lc-main b,.paper,.cl-name{overflow-wrap:break-word}
+.lc-main b{overflow-wrap:anywhere}
+@media (max-width:1180px){
+  .brand{margin-right:0}
+  .topbar{gap:12px 16px}
+  .oc-title{font-size:24px}
+  .brand .oc-logo{height:25px}
+  .nav a{padding:7px 11px}
+}
+@media (max-width:860px){.lib{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  /* the page scrolls as a whole, so the header does not use up the screen */
+  html,body,.app{height:auto}
+  .app{min-height:100vh}
+  main{overflow:visible}
+  .topbar{padding:14px 16px 10px;gap:12px}
+  .brand,.nav{width:100%}
+  .oc-home{gap:12px}
+  .brand .oc-logo{height:clamp(19px,6.2vw,26px)}
+  .oc-title{font-size:clamp(18px,5.9vw,25px)}
+  .oc-rule{height:clamp(24px,7.6vw,32px)}
+  .nav{gap:6px;flex-wrap:nowrap}
+  .nav a{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 4px;font-size:clamp(12px,3.5vw,14px);white-space:nowrap}
+  .sync{margin-left:0;margin-right:auto}
+  .topbar .account a{padding:8px 0}
+  .page{padding:22px 16px 48px;gap:16px}
+  .page-head h1{font-size:27px;line-height:32px}
+  .btn{min-height:42px;justify-content:center}
+  .btn.sm{min-height:36px;padding:4px 12px}
+  .icon-btn{min-width:36px;min-height:36px}
+  /* 16px keeps iPhones from zooming in when a field is tapped */
+  .inp,.search,.ed-title,.add-row select{font-size:16px}
+  .search{min-height:44px;flex-basis:100%}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1 1 auto;min-height:42px;padding:6px 4px;font-size:13px}
+
+  /* contracts become cards */
+  .card:has(>.table-wrap),.card.table-wrap{border:0;background:none}
+  .table-wrap{overflow:visible}
+  .table,.table tbody{display:block}
+  .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .table tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:13px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r)}
+  .table tbody tr td,.table tbody tr[class] td,.table tbody tr[class]:hover td{display:block;padding:0;border:0;background:none}
+  .table td:nth-child(1){grid-area:1/1/2/3;align-self:start}
+  .table td:nth-child(4){grid-area:1/3/2/4;align-self:start}
+  .table td:nth-child(2){grid-area:2/1/3/4;margin-top:5px;font-size:13px}
+  .table td:nth-child(3){grid-area:3/1/4/2}
+  .table td:nth-child(5){grid-area:3/2/4/4;text-align:right}
+  .table .num{font-size:12.5px}
+  .table tbody tr.row-expo{background:rgba(255,227,9,.20)}
+  .table tbody tr.row-av{background:rgba(0,123,184,.12)}
+
+  /* contract editor */
+  .ed-head{padding:12px 16px;gap:10px}
+  .ed-title{flex-basis:100%;max-width:none;border-color:var(--line)}
+  .ed-actions{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(6,1fr)}
+  .ed-actions .btn{grid-column:span 2;padding:7px 4px}
+  .ed-actions .btn.primary{grid-column:span 4}
+  .save-state{grid-column:1/-1}
+  .save-state:empty{display:none}
+  .ed-body{overflow:visible}
+  .tabs button{min-height:44px;flex:1}
+  .paper-wrap{padding:4px 12px 32px}
+  .cl-row{flex-wrap:wrap}
+  .cl-tools{margin-left:auto}
+
+  .modal-bg{padding:12px}
+  .modal-foot .btn{flex:1 1 auto}
+  .settings .card{padding:14px}
+  .logo-drop{flex-wrap:wrap}
+  .banner{border-radius:var(--r)}
+  .toast{width:max-content}
+}
+@media (max-width:600px){
+  .sig{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .sig>*{min-width:0;overflow-wrap:anywhere}
+  .sig .kv{font-size:13px}
+  .paper.cover{aspect-ratio:auto;padding:36px 22px 0}
+  .cv-logo{max-height:84px;max-width:60%}
+  .cv-event{font-size:26px;overflow-wrap:anywhere}
+  .cv-prep{margin-top:44px;gap:16px}
+  .cv-band{width:calc(100% + 44px);margin:0 -22px;padding:14px 22px}
+}
+@media (max-width:360px){.lt-addr,.sig{gap:14px}.modal .fgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1743,7 +1834,7 @@ document.addEventListener('change', async e => {
   }
 });
 document.addEventListener('toggle', e=>{ const d=e.target; if(d && d.matches && d.matches('details.fold')){ d.open ? S.openGroups.add(d.dataset.group) : S.openGroups.delete(d.dataset.group); } }, true);
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', ()=>{ document.querySelector('main').scrollTop = 0; window.scrollTo(0,0); route(); });
 window.addEventListener('beforeunload', ()=>{ if(S.dirty) flush(); });
 window.addEventListener('pagehide', ()=>{ if(S.dirty) flush(); });
 

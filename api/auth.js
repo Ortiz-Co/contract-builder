@@ -11,9 +11,9 @@ const scheme = (req) => (/^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host)
 const callback = (req) => `${scheme(req)}://${req.headers.host}/api/auth/callback`;
 let jwks;
 
-function go(res, to, cookies = []) { res.statusCode = 302; res.setHeader('Cache-Control', 'no-store'); if (cookies.length) res.setHeader('Set-Cookie', cookies); res.setHeader('Location', to); res.end(); }
+function go(res, to, cookies = []) { res.statusCode = 302; res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive'); if (cookies.length) res.setHeader('Set-Cookie', cookies); res.setHeader('Location', to); res.end(); }
 function page(res, status, title, text, link = '<a href="/api/auth/login">Try again</a>') {
-  res.statusCode = status; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+  res.statusCode = status; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.end(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 20px;color:#111110}h1{font-size:24px}a{color:#000000}</style><h1>${title}</h1><p>${text}</p><p>${link}</p></html>`);
 }
 export default async function handler(req, res) {

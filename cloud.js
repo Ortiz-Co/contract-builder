@@ -87,7 +87,7 @@
   setInterval(tick, 5000); document.addEventListener('visibilitychange', tick); window.addEventListener('focus', tick);
   document.addEventListener('DOMContentLoaded', function(){
     var top = document.querySelector('.topbar'); if(!top) return;
-    var box = document.createElement('div'); box.style.cssText = 'display:flex;gap:14px;font-size:13px'; top.appendChild(box);
+    var box = document.createElement('div'); box.className = 'account'; box.style.cssText = 'display:flex;gap:14px;font-size:13px'; top.appendChild(box);
     load().then(function(){
       var add = function(t, h){ var a = document.createElement('a'); a.textContent = t; a.href = h; box.appendChild(a); };
       if(me.admin) add('Data', '/import/'); add('Sign out', '/api/auth/logout'); box.title = 'Signed in as ' + me.name;

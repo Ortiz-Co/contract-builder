@@ -315,6 +315,38 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);z-index:60;max-width:90vw}
 </style>
+<style id="oc-brand">
+/* Ortiz&Co. brand: colors, type and header only. The contract preview, PDF and Word files are not restyled. */
+@font-face{font-family:"Crimson Pro";src:url("fonts/CrimsonPro-Variable.woff2") format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/Inter-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --bg:#ffffff; --oc-desk:#f5f5f2; --surface:#ffffff; --surface-2:#f5f5f2; --ink:#111110; --muted:#5a5a55; --line:#e8e8e4;
+  --accent:#000000; --accent-ink:#ffffff; --accent-soft:#fff4cc; --oc-dot:#ffdf6c; --oc-hover:#3a3a37;
+  --ok:#0a6146; --ok-soft:#d9f1e4; --warn:#8a3b00; --warn-soft:#ffe6d3; --danger:#b3261e; --danger-soft:#fde4e1;
+  --font-ui:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head:"Minion Pro", minion-pro, "Crimson Pro", Georgia, serif;
+}
+/* the contract preview keeps its own type */
+.sheets,.paper{--font-ui:"IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif}
+.ed-right{background:var(--oc-desk)}
+.btn.primary:hover{filter:none;background:var(--oc-hover);border-color:var(--oc-hover)}
+.page-head h1,.modal-head h2,.tpl h3{font-family:var(--font-head);font-weight:500}
+.page-head h1{font-size:30px;line-height:36px}
+/* header: logo, yellow divider, Contract Builder with the yellow dot */
+.brand{gap:16px;align-items:center;margin-right:36px}
+@media (max-width:640px){.brand{margin-right:0}}
+.brand .oc-logo{height:28px;width:auto;max-width:none;display:block;flex:none}
+.oc-rule{flex:none;width:2px;height:34px;background:var(--oc-dot)}
+.oc-title{font-family:var(--font-head);font-size:28px;line-height:1;font-weight:500;letter-spacing:-.01em;white-space:nowrap;color:var(--ink)}
+.oc-title::after{content:"";display:inline-block;width:.18em;height:.18em;border-radius:50%;background:var(--oc-dot);margin-left:.07em}
+.topbar{padding:12px 20px}
+/* navigation: yellow buttons, the current page in black, as in PTO Center */
+.nav{gap:8px;flex-wrap:wrap}
+.nav a{background:var(--oc-dot);color:#000;font-weight:600;border-radius:6px;padding:7px 14px}
+.nav a:hover{background:#ffeba6;color:#000}
+.nav a[aria-current="page"]{background:var(--ink);color:var(--surface)}
+@media (max-width:640px){.brand .oc-logo{height:22px}.oc-rule{height:28px}.oc-title{font-size:22px}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -1114,7 +1146,7 @@ function confirmBox(title, text, yesLabel, fn){ S.confirmFn=fn; openModal(title,
 /* ---------- Chrome ---------- */
 function renderChrome(){
   const s = S.settings; const name=(s.companyName||'').trim();
-  $('#brand').innerHTML = (s.logo ? `<img src="${esc(s.logo.src)}" alt="">` : `<div class="brand-mark">${esc((name||'C').slice(0,1).toUpperCase())}</div>`) + `<div class="brand-text"><b>Contract Builder</b><span>${esc(name||'Set up your company')}</span></div>`;
+  $('#brand').innerHTML = `<img class="oc-logo" src="ortiz-and-co-logo.svg" alt="Ortiz&amp;Co."><span class="oc-rule" aria-hidden="true"></span><span class="oc-title">Contract Builder</span>`;
   document.querySelectorAll('[data-nav]').forEach(a=>{ const on = a.dataset.nav===S.route || (S.route==='edit' && a.dataset.nav==='contracts'); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   const map = {connecting:['','Connecting…'], loading:['','Loading library…'], ready:['ok','Shared library synced'], slow:['warn',"Can't reach shared data yet"], none:['bad','Shared library unavailable'], error:['bad','Sync stopped. Reload the page.']};
   const [cls, txt] = map[S.dbState] || map.connecting;

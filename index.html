@@ -336,6 +336,7 @@ details.card summary{padding:12px 14px;cursor:pointer;font-weight:500}
 .brand{gap:16px;align-items:center;margin-right:36px}
 @media (max-width:640px){.brand{margin-right:0}}
 .brand .oc-logo{height:28px;width:auto;max-width:none;display:block;flex:none}
+.oc-home{display:flex;align-items:center;gap:16px;color:inherit;text-decoration:none;border-radius:4px}
 .oc-rule{flex:none;width:2px;height:34px;background:var(--oc-dot)}
 .oc-title{font-family:var(--font-head);font-size:28px;line-height:1;font-weight:500;letter-spacing:-.01em;white-space:nowrap;color:var(--ink)}
 .oc-title::after{content:"";display:inline-block;width:.18em;height:.18em;border-radius:50%;background:var(--oc-dot);margin-left:.07em}
@@ -1146,7 +1147,7 @@ function confirmBox(title, text, yesLabel, fn){ S.confirmFn=fn; openModal(title,
 /* ---------- Chrome ---------- */
 function renderChrome(){
   const s = S.settings; const name=(s.companyName||'').trim();
-  $('#brand').innerHTML = `<img class="oc-logo" src="ortiz-and-co-logo.svg" alt="Ortiz&amp;Co."><span class="oc-rule" aria-hidden="true"></span><span class="oc-title">Contract Builder</span>`;
+  $('#brand').innerHTML = `<a class="oc-home" href="#contracts" aria-label="Ortiz&amp;Co. Contract Builder, home"><img class="oc-logo" src="ortiz-and-co-logo.svg" alt=""><span class="oc-rule" aria-hidden="true"></span><span class="oc-title">Contract Builder</span></a>`;
   document.querySelectorAll('[data-nav]').forEach(a=>{ const on = a.dataset.nav===S.route || (S.route==='edit' && a.dataset.nav==='contracts'); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   const map = {connecting:['','Connecting…'], loading:['','Loading library…'], ready:['ok','Shared library synced'], slow:['warn',"Can't reach shared data yet"], none:['bad','Shared library unavailable'], error:['bad','Sync stopped. Reload the page.']};
   const [cls, txt] = map[S.dbState] || map.connecting;

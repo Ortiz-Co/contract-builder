@@ -2,6 +2,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { tx } from '../lib/db.js';
 import { COOKIE, FLOW, cookie, missingSettings, open, readCookie, safeReturn, sign } from '../lib/session.js';
+import { screen } from '../lib/screen.js';
 
 const env = process.env;
 const LOGIN = () => env.TEST_LOGIN_BASE || 'https://login.microsoftonline.com';
@@ -12,21 +13,23 @@ const callback = (req) => `${scheme(req)}://${req.headers.host}/api/auth/callbac
 let jwks;
 
 function go(res, to, cookies = []) { res.statusCode = 302; res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive'); if (cookies.length) res.setHeader('Set-Cookie', cookies); res.setHeader('Location', to); res.end(); }
-function page(res, status, title, text, link = '<a href="/api/auth/login">Try again</a>') {
+function page(res, status, title, text, link = ['/api/auth/login', 'Try again'], note) {
   res.statusCode = status; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  res.end(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" type="image/png" href="/favicon.png"><title>${title}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 20px;color:#111110}h1{font-size:24px}a{color:#000000}</style><h1>${title}</h1><p>${text}</p><p>${link}</p></html>`);
+  res.end(screen({ title, text, link, note }));
 }
+const NOTE = "Use your Ortiz&amp;Co. work account. If you can't get in, ask an administrator for access.";
 export default async function handler(req, res) {
-  if (missingSettings().length) return page(res, 503, 'Contract Builder is not set up yet', 'An administrator still needs to finish the settings.', '');
+  if (missingSettings().length) return page(res, 503, 'Contract Builder is not set up yet', 'An administrator still needs to finish the settings.', null);
   const url = new URL(req.url, 'http://x'); const step = url.searchParams.get('step') || url.pathname.split('/').pop();
+  if (step === 'welcome') return page(res, 200, 'Welcome back', 'Sign in to create proposals and agreements.', [`/api/auth/login?return=${encodeURIComponent(safeReturn(url.searchParams.get('return')))}`, 'Sign in with Microsoft'], NOTE);
   if (step === 'login') {
     const flow = { state: rand(), nonce: rand(), verifier: rand(), to: safeReturn(url.searchParams.get('return')) };
     const challenge = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(flow.verifier))).toString('base64url');
     const q = new URLSearchParams({ client_id: env.ENTRA_CLIENT_ID.trim(), response_type: 'code', response_mode: 'query', redirect_uri: callback(req), scope: 'openid profile email', state: flow.state, nonce: flow.nonce, code_challenge: challenge, code_challenge_method: 'S256' });
     return go(res, `${authority()}/oauth2/v2.0/authorize?${q}`, [cookie(FLOW, await sign(flow, 'flow', '10m'), 600)]);
   }
-  if (step === 'logout') return page((res.setHeader('Set-Cookie', cookie(COOKIE, '', 0)), res), 200, 'You are signed out', 'Close this tab, or sign in again.', '<a href="/api/auth/login">Sign in</a>');
-  if (step !== 'callback') return page(res, 404, 'Page not found', 'That address does not exist.', '<a href="/">Go to Contract Builder</a>');
+  if (step === 'logout') return page((res.setHeader('Set-Cookie', cookie(COOKIE, '', 0)), res), 200, 'You’re signed out', 'Close this tab, or sign in again.', ['/api/auth/login', 'Sign in with Microsoft'], NOTE);
+  if (step !== 'callback') return page(res, 404, 'Page not found', 'That address does not exist.', ['/', 'Go to Contract Builder']);
   try {
     const flow = await open(readCookie(req.headers.cookie, FLOW), 'flow');
     if (url.searchParams.get('error')) return page(res, 403, 'Sign-in did not finish', 'Microsoft did not approve the sign-in. If this keeps happening, ask your administrator for access.');

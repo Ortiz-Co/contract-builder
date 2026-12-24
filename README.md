@@ -35,7 +35,7 @@ Anyone who can sign in to the organization's Microsoft 365 can create, edit and 
 | `cloud.js` | Connects the app to this site's database, in place of Claude's `window.claude` |
 | `middleware.js` | Blocks every page and file until someone signs in |
 | `api/` | Sign-in, reading, saving, import and backup |
-| `lib/` | Sessions, database and permission rules |
+| `lib/` | Sessions, database, permission rules and the sign-in screen (`screen.js`) |
 | `import/` | The Data page |
 
 - The site is always light, whatever the device is set to. There are no dark styles.

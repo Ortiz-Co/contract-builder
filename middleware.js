@@ -1,8 +1,9 @@
 // Nothing on this site is served to anyone who is not signed in, including the page itself, which holds default pricing.
+// The exceptions are the sign-in screen and the icon and two fonts it uses.
 import { next } from '@vercel/functions';
 import { missingSettings, person } from './lib/session.js';
 
-export const config = { matcher: '/((?!api/auth|favicon\\.png$).*)' };
+export const config = { matcher: '/((?!api/auth|favicon\\.png$|fonts/CrimsonPro-Variable\\.woff2$|fonts/Inter-Variable\\.woff2$).*)' };
 
 // keeps every reply out of search engines, including the ones sent to people who are not signed in
 const hidden = { 'X-Robots-Tag': 'noindex, nofollow, noarchive' };
@@ -14,5 +15,5 @@ export default async function middleware(request) {
   if (await person(request.headers.get('cookie'))) return next();
   const wantsPage = request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html');
   if (!wantsPage) return new Response('{"code":"signed_out"}', { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...hidden } });
-  return new Response(null, { status: 302, headers: { Location: `/api/auth/login?return=${encodeURIComponent(url.pathname)}`, 'Cache-Control': 'no-store', ...hidden } });
+  return new Response(null, { status: 302, headers: { Location: `/api/auth/welcome?return=${encodeURIComponent(url.pathname)}`, 'Cache-Control': 'no-store', ...hidden } });
 }
